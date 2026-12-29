@@ -1,0 +1,222 @@
+import {study} from './learn.mjs';
+import {tools} from './tools.mjs';
+import {loadCatalogue} from './adapter.mjs';
+import {sessions,meaningful,completion} from './controller.mjs';
+import {Channel,openStore} from './storage.mjs';
+import {active,clock,display} from './clock.mjs';
+import {render,saving} from './ui.mjs';
+import {t} from './locale.mjs';
+import {init} from './offline.mjs';
+const root=document.querySelector('#app'),live=document.querySelector('#live');
+const form=()=>({n:3,help:'Full',tier:'Easy'});
+const a={study:study(),page:'home',mode:'Play',forms:{Play:form(),Construct:form()},large:false,keypad:false,games:sessions(null)};
+a.available=mode=>(mode==='Construct'||a.pack?.valid)&&!['INVALID','REFUSED','MIGRATION_FAILED'].includes(a.channels[mode].status);
+let token=0,leaving=false,blurred=false;
+const timer=clock();
+const current=()=>a.games.get(a.mode);
+a.blocked=()=>['CONFLICT','LOST','REFUSED','INVALID','MIGRATION_FAILED','UNVERIFIED'].includes(a.channels?.[a.mode]?.status);
+let opener='';
+a.tools=tools({current,page:()=>a.page,blocked:a.blocked,answer:s=>a.games.answer(s),
+  update:p=>{
+    const changing=p.status==='PREVIEW'&&document.activeElement?.id==='operation';
+    draw();
+    const region=root.querySelector('.advice');
+    if(!region)return;
+    live.textContent=region.querySelector('h2').textContent;
+    const focus=changing?root.querySelector('#operation'):p.status==='PENDING'?root.querySelector('[data-id=stopHint]'):region;
+    focus.focus({preventScroll:true});
+    focus.scrollIntoView({block:'nearest'});
+  }});
+function eligible(){
+  const s=current();
+  return active(s,a.page,!leaving&&!document.hidden,!blurred&&document.hasFocus(),s&&completion(s).valid);
+}
+function sync(){timer.sync(eligible());tick()}
+function tick(){
+  const out=root.querySelector('#elapsed');
+  if(out)out.textContent=display(timer.read(current().timer.elapsed));
+}
+function save(){
+  a.channels[a.mode].save(a.games.export(a.mode));
+}
+function checkpoint(write=true){
+  if(a.page!=='editor')return;
+  const s=current(),elapsed=timer.read(s.timer.elapsed,true);
+  if(elapsed!==s.timer.elapsed){
+    a.games.dispatch(s,'elapsed',elapsed);
+    if(write)save();
+  }
+  timer.sync(false);
+}
+function transition(){checkpoint();sync()}
+function notify(){
+  if(a.blocked()&&root.querySelector('.actions6')){a.tools.clear();draw()}
+  const bar=root.querySelector('#saves');
+  if(bar){const markup=saving(a);if(bar.dataset.last!==markup){bar.innerHTML=markup;bar.dataset.last=markup}}
+}
+root.addEventListener('click',async e=>{
+  const id=e.target.closest('#saves button')?.dataset.id;
+  if(!id)return;
+  const [type,mode]=id.split('-');
+  if(type==='retry')a.channels[mode].retry();
+  if(type==='reload'&&confirm(t.reloadAsk))location.reload();
+  if(type==='discard'&&confirm(t.discardAsk)){await a.channels[mode].discard();draw()}
+});
+function draw(focus,nav=false){
+  const id=++token,s=a.games.get(a.mode),left=root.querySelector('.viewport')?.scrollLeft||0;
+  if(s){a.large=s.large;a.keypad=s.keypad}
+  root.innerHTML=render(a);tick();
+  const port=root.querySelector('.viewport');
+  if(port)port.scrollLeft=left;
+  const target=focus==='help'?root.querySelector('#help'):root.querySelector('[data-id="'+focus+'"]');
+  if(target&&!target.disabled)target.focus({preventScroll:true});
+  else if(target?.disabled)port?.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+  if(nav){
+    const h=root.querySelector('h1');h.tabIndex=-1;h.focus({preventScroll:true});scrollTo(0,0);
+  }
+  if(port){
+    const selected=port.querySelector('[aria-pressed=true]');
+    if(a.large){
+      const x=selected.getBoundingClientRect(),y=port.getBoundingClientRect();
+      if(x.left<y.left+2)port.scrollLeft+=x.left-y.left-3;
+      if(x.right>y.right-2)port.scrollLeft+=x.right-y.right+3;
+    }
+    if(focus==='reset')target?.scrollIntoView({block:'nearest'});
+    if(focus?.startsWith('cell-'))selected.scrollIntoView({block:'nearest',inline:'nearest'});
+    live.textContent=root.querySelector('.feedback').textContent+' '+t.draft+' '+(s.draft||t.empty);
+  }
+  for(const b of root.querySelectorAll('button'))if(!b.closest('#saves,.study'))b.onclick=()=>{if(id===token)intent(b.dataset.id,current())};
+  if(a.page==='learn'){
+    a.study.bind(root,(key,message)=>{
+      if(id!==token)return;
+      draw(null,!key);
+      const target=root.querySelector('[data-study="'+key+'"]');
+      if(target){
+        target.focus({preventScroll:true});
+        target.scrollIntoView({block:'nearest',inline:'nearest'});
+      }
+      if(message)root.querySelector('.result').textContent=message;
+    },mode=>{if(id===token){if(a.available(mode))intent('setup-'+mode,current());else page('home')}});
+  }
+  const op=root.querySelector('#operation');
+  if(op)op.onchange=()=>{if(id===token&&a.tools.get()?.status==='PREVIEW')a.tools.transform(op.value)};
+  const help=root.querySelector('#help');
+  if(help)help.onchange=()=>{if(id===token)command(current(),'help',help.value,'help')};
+}
+function page(p){if(a.page==='learn')a.study.open();a.tools.clear();checkpoint();a.page=p;a.message='';draw(null,true);sync()}
+function command(s,type,value,focus){
+  if(type!=='assisted')a.tools.clear();
+  const persistent=['assisted','enter','clear','undo','redo','reset','recover','enabled','paused','large','keypad','help'].includes(type);
+  if(persistent&&s===current()){checkpoint(false);s=current()}
+  const status=a.games.dispatch(s,type,value);
+  if(persistent){
+    if(status==='OK')save();
+    sync();
+  }
+  a.message=status==='OK'?'':status;
+  const next=a.games.get(a.mode);
+  if(status==='OK'&&['enter','assisted'].includes(type)&&completion(next).valid)return page('summary');
+  draw(focus);
+}
+function intent(id,s){
+  const [type,arg]=id.split('-');
+  if(type==='learn'){a.study.open();return page('learn')}
+  if(type==='active'||type==='givens'){opener=id;return a.tools.hint(type.toUpperCase())}
+  if(type==='preview'){opener=id;return a.tools.transform('identity')}
+  if(type==='reveal'){opener=id;return a.tools.reveal()}
+  if(type==='consent')return a.tools.consent();
+  if(type==='conclusion')return a.tools.conclude();
+  if(type==='stopHint')return a.tools.cancel();
+  if(type==='dismiss'){a.tools.clear();return draw(opener)}
+  if(type==='apply'){
+    const ticket=a.tools.grant();
+    if(ticket)command(s,'assisted',ticket,opener);
+    return;
+  }
+  if(type==='home'||type==='homeLink')return page('home');
+  if(type==='setup'||type==='resume'){
+    if(a.page==='editor')checkpoint();
+    a.mode=arg;return page(type==='setup'?'setup':'editor');
+  }
+  if(type==='summary'||type==='review')return page(type==='summary'?'summary':'editor');
+  const f=a.forms[a.mode];
+  if(a.page==='setup'){
+    if(type!=='start'){
+      f[type]=type==='n'?+arg:arg;a.message='';return draw(id);
+    }
+    if(s&&(a.games.canRecover(a.mode)||(meaningful(s)||s.timer.elapsed>0)&&completion(s).status!=='COMPLETE_VALID')&&!confirm(t.replaceAsk))return;
+    const status=a.games.begin(a.mode,f.n,f.help,a.message==='EXHAUSTED',f.tier);
+    if(status==='OK'){save();return page('editor')}
+    a.message=status;return draw(id);
+  }
+  if(type==='recover'){
+    if(confirm(t.recoverAsk))command(s,'recover',true,'reset');
+    return;
+  }
+  if(type==='keypad')return command(s,type,!a.keypad,id);
+  if(type==='fit'||type==='large')return command(s,'large',type==='large',id);
+  if(type==='reset'){
+    if((meaningful(s)||a.games.canRecover(s.mode)||s.timer.elapsed>0)&&!confirm(t.resetAsk))return;
+    return command(s,type,true,id);
+  }
+  command(s,type==='cell'?'select':type,+arg,id);
+}
+root.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&a.tools.get()){
+    e.preventDefault();a.tools.clear();draw(opener);return;
+  }
+  if(a.page!=='editor'||e.ctrlKey||e.altKey||e.metaKey||e.target.tagName==='SELECT')return;
+  let s=a.games.get(a.mode);
+  const grid=e.target.classList.contains('cell');
+  if(grid){
+    const focused=Number(e.target.dataset.id.slice(5));
+    if(focused!==s.cell&&/^(Arrow\w+|[0-9]|Enter|Backspace|Delete|Escape)$/.test(e.key)){
+      a.games.dispatch(s,'select',focused);s=a.games.get(a.mode);
+    }
+  }
+  const n=s.n,i=s.cell,k=e.key;
+  if(grid&&k.startsWith('Arrow')){
+    e.preventDefault();
+    const v={ArrowLeft:i%n?i-1:i,ArrowRight:i%n<n-1?i+1:i,ArrowUp:i>=n?i-n:i,ArrowDown:i+n<n*n?i+n:i}[k];
+    if(v!==undefined)command(s,'select',v,'cell-'+v);
+    return;
+  }
+  const digit=/^[0-9]$/.test(k);
+  const type=digit?'digit':({Backspace:'back',Escape:'cancel',Delete:'clear',Enter:'enter'})[k];
+  if(!type||(k==='Enter'&&!grid&&['BUTTON','SUMMARY'].includes(e.target.tagName)))return;
+  e.preventDefault();command(s,type,+k,'cell-'+i);
+});
+root.textContent=t.restoring;
+a.channels={};
+let lost=false;
+function unavailable(){
+  lost=true;for(const channel of Object.values(a.channels))channel.lost();
+}
+const [pack,store]=await Promise.all([loadCatalogue(),openStore(unavailable).catch(()=>null)]);
+a.pack=pack;a.games.setPack(pack);
+await Promise.all(['Play','Construct'].map(async mode=>{
+  const channel=a.channels[mode]=new Channel(mode,pack,store,notify);
+  const data=await channel.restore();
+  if(data){
+    a.games.restore(mode,data);
+    const {n,help,tier}=data.current;
+    a.forms[mode]={n,help,tier:tier||'Easy'};
+  }
+}));
+if(lost)unavailable();
+draw();
+document.addEventListener('visibilitychange',transition);
+window.addEventListener('blur',()=>{blurred=true;checkpoint();tick()});
+window.addEventListener('focus',()=>{blurred=false;transition()});
+window.addEventListener('pagehide',()=>{leaving=true;a.tools.clear();draw();transition()});
+window.addEventListener('pageshow',()=>{leaving=false;transition()});
+setInterval(tick,500);
+setInterval(transition,5000);
+init(()=>{
+ const value=root.querySelector('#prediction')?.value;
+ const left=root.querySelector('.studyPort')?.scrollLeft;
+ live.textContent='';
+ draw();
+ if(value!==undefined)root.querySelector('#prediction').value=value;
+ if(left)root.querySelector('.studyPort').scrollLeft=left;
+});

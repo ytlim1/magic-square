@@ -9,7 +9,7 @@ import {t} from './locale.mjs';
 import {init} from './offline.mjs';
 const root=document.querySelector('#app'),live=document.querySelector('#live');
 const form=()=>({n:3,help:'Full',tier:'Easy'});
-const a={study:study(),page:'home',mode:'Play',forms:{Play:form(),Construct:form()},large:false,keypad:false,games:sessions(null)};
+const a={study:study(),page:'home',mode:'Play',forms:{Play:form(),Construct:form()},large:false,games:sessions(null)};
 a.available=mode=>(mode==='Construct'||a.pack?.valid)&&!['INVALID','REFUSED','MIGRATION_FAILED'].includes(a.channels[mode].status);
 let token=0,leaving=false,blurred=false;
 const timer=clock();
@@ -64,10 +64,12 @@ root.addEventListener('click',async e=>{
 });
 function draw(focus,nav=false){
   const id=++token,s=a.games.get(a.mode),left=root.querySelector('.viewport')?.scrollLeft||0;
-  if(s){a.large=s.large;a.keypad=s.keypad}
+  if(s){a.large=s.large}
   root.innerHTML=render(a);tick();
   const port=root.querySelector('.viewport');
   if(port)port.scrollLeft=left;
+  if(focus?.startsWith('stock-'))root.querySelector('.actions').scrollIntoView({block:'nearest'});
+  if(focus==='enter')port?.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
   const target=focus==='help'?root.querySelector('#help'):root.querySelector('[data-id="'+focus+'"]');
   if(target&&!target.disabled)target.focus({preventScroll:true});
   else if(target?.disabled)port?.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
@@ -106,7 +108,7 @@ function draw(focus,nav=false){
 function page(p){if(a.page==='learn')a.study.open();a.tools.clear();checkpoint();a.page=p;a.message='';draw(null,true);sync()}
 function command(s,type,value,focus){
   if(type!=='assisted')a.tools.clear();
-  const persistent=['assisted','enter','clear','undo','redo','reset','recover','enabled','paused','large','keypad','help'].includes(type);
+  const persistent=['assisted','enter','clear','undo','redo','reset','recover','enabled','paused','large','help'].includes(type);
   if(persistent&&s===current()){checkpoint(false);s=current()}
   const status=a.games.dispatch(s,type,value);
   if(persistent){
@@ -136,12 +138,19 @@ function intent(id,s){
   if(type==='home'||type==='homeLink')return page('home');
   if(type==='setup'||type==='resume'){
     if(a.page==='editor')checkpoint();
-    a.mode=arg;return page(type==='setup'?'setup':'editor');
+    a.mode=type==='setup'&&arg==='Play'&&!a.available('Play')?'Construct':arg;
+    if(type==='setup'&&a.forms[a.mode].tier==='Expert')a.forms[a.mode].tier='Easy';
+    return page(type==='setup'?'setup':'editor');
   }
   if(type==='summary'||type==='review')return page(type==='summary'?'summary':'editor');
   const f=a.forms[a.mode];
   if(a.page==='setup'){
     if(type!=='start'){
+      if(type==='tier'){
+        a.mode=arg==='Construct'?'Construct':'Play';
+        a.forms[a.mode]={...f,tier:arg==='Construct'?'Easy':arg};
+        a.message='';return draw(id);
+      }
       f[type]=type==='n'?+arg:arg;a.message='';return draw(id);
     }
     if(s&&(a.games.canRecover(a.mode)||(meaningful(s)||s.timer.elapsed>0)&&completion(s).status!=='COMPLETE_VALID')&&!confirm(t.replaceAsk))return;
@@ -153,7 +162,7 @@ function intent(id,s){
     if(confirm(t.recoverAsk))command(s,'recover',true,'reset');
     return;
   }
-  if(type==='keypad')return command(s,type,!a.keypad,id);
+
   if(type==='fit'||type==='large')return command(s,'large',type==='large',id);
   if(type==='reset'){
     if((meaningful(s)||a.games.canRecover(s.mode)||s.timer.elapsed>0)&&!confirm(t.resetAsk))return;

@@ -36,7 +36,7 @@ export function study(){
      '<input id="prediction" inputmode="numeric" autocomplete="off" maxlength="'+(practice?2:4)+'" data-study="input">';
    const action=practice?entry+b('put',w.enter,primary)+b('erase',w.clear)+b('validate',w.validate):
     q?'<strong>'+w.prediction+'</strong><p>'+esc(fmt(questions[q.key][0],...q.args))+'</p>'+entry+b('check',w.check,primary)+b('show',w.show):'';
-   const routes=practice?'<p>'+w.route+'</p>'+b('play',w.play,disabled(!available('Play')))+b('construct',w.construct,disabled(!available('Construct'))):'';
+   const routes=practice?'<p>'+w.route+'</p>'+b('play',w.play,disabled(!available('Play')&&!available('Construct'))):'';
    const progress=fmt(w.step,index+1,frames.length);
    return '<section class="study"><h1>'+code+' · '+w[code]+'</h1><div class="studyTop">'+b('list','← '+w.lessons)+picker+'</div>'+
      '<p>'+w['intro'+code]+'</p><div class="studyBody"><div class="studyBoard">'+
@@ -62,7 +62,7 @@ export function study(){
      if(action==='fit'||action==='large'){large=action==='large';return refresh(action)}
      if(action==='restart'){open(code,option);return refresh('restart')}
      if(practice){
-       if(action==='play'||action==='construct'){open();return route(action==='play'?'Play':'Construct')}
+       if(action==='play'){open();return route('Play')}
        if(/^square\d+$/.test(action)){
          const i=Number(action.slice(6));if(i>=board.length)return;
          cell=i;return refresh(action);

@@ -180,4 +180,28 @@ button[aria-pressed=true]:not(.cell){text-decoration:underline;text-underline-of
 :lang(zh) button,:lang(zh) select{white-space:normal;overflow-wrap:anywhere}
 :lang(zh) h1{line-height:1.25}
 
-/* waiting B */
+/* waiting B */.welcome{max-width:600px;margin:auto;padding:0 8px}
+.welcome h1{font-size:clamp(23px,5vw,32px);margin:0}
+.welcome p{margin:10px 0 14px}
+.welcome button{width:100%;margin:4px 0}
+.welcome details{margin:10px 0;border-block:1px solid #cad6cf}
+.welcome summary{cursor:pointer;color:var(--pine);padding:13px 0;font-weight:650}
+.welcome table{width:100%;margin-bottom:14px;text-align:center;border-collapse:collapse}
+.welcome th,.welcome td{padding:5px}
+.welcome tbody tr:nth-child(odd){background:var(--light)}
+.samples{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;text-align:center;color:var(--pine);font-size:14px;font-weight:600}
+.samples i{display:grid;grid-template-columns:repeat(var(--n),1fr);aspect-ratio:1;gap:1px;margin-bottom:5px}
+.samples b{background:var(--pine);border-radius:12%}
+.samples b:nth-child(5n+2){background:#e6ad42}
+.choices.tier{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tier [data-id="tier-Construct"]{grid-column:1/-1;border:2px dashed var(--pine);margin-top:4px}
+.tier [data-id="tier-Construct"][aria-pressed=true]{background:var(--gold);color:var(--ink)}
+.stock button{min-height:44px}
+@media(max-width:760px){
+ .tools{padding:9px}
+ .stock{grid-template-columns:repeat(8,minmax(0,1fr));gap:3px}
+ .stockTitle{margin:10px 0 6px}
+ .stock button{border-radius:8px;font-size:16px}
+ .setup fieldset{margin-top:16px}
+ .preferences{margin-top:2px}
+}

@@ -17,7 +17,7 @@ export const t={
   discardAsk:'Delete only this mode’s invalid save, reset backup and selection history? This cannot be undone.',
   recover:'Recover previous reset',recoverAsk:'Restore the previous board, history and timer? This replaces your current progress and uses the backup.',
   enable:'Enable timer',disable:'Disable timer',run:'Resume',pause:'Pause',restoring:'Checking local games…',
-  order:'Square size',difficulty:'Difficulty',provisional:'Structural ratings await human testing. Unavailable levels are disabled.',
+  order:'Square size',difficulty:'Difficulty',provisional:'Difficulty is relative to the size you choose.',
   assistance:'Assistance',explain:'Full shows sums. Partial marks correct lines. None hides line feedback.',
   start:'Start puzzle',build:'Start blank grid',resume:'Continue',setup:'New board',newSequence:'Start new sequence',
   EXHAUSTED:'All puzzles in this sequence have been played. Start a new sequence to play again.',

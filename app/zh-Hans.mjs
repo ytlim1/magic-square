@@ -45,7 +45,7 @@ export default {
     "restoring": "正在检查本地存档…",
     "order": "幻方大小",
     "difficulty": "难度",
-    "provisional": "结构评级仍待真人测试。不可用的难度已停用。",
+    "provisional": "难度是以相同大小的幻方作比较。",
     "assistance": "辅助",
     "explain": "完整显示各线总和。部分只标出和正确的线。无则隐藏各线反馈。",
     "start": "开始解题",

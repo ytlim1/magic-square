@@ -1,7 +1,7 @@
-// Browser port of v2 pack validation. Hash the pinned bytes before parsing.
+// Browser port of v3 pack validation. Hash the pinned bytes before parsing.
 import {canonicalPuzzle,canonicalMask,canonicalSolution} from '../src/transforms.mjs';
 import {validWitness} from '../src/witness.mjs';
-export const PIN='3f3da7deafabdd3d9eaed32973a2e1bacce87296a6a8c305dbdb90717e83de43';
+export const PIN='093b92d102b5d934adb213e569053761131df99ed27bf11769759c4720f5b58f';
 function requireData(ok){if(!ok)throw Error('INTEGRITY_ERROR')}
 function integer(x,a,b){requireData(Number.isSafeInteger(x)&&x>=a&&x<=b)}
 function keys(o,k){requireData(Object.keys(o).length===k.length&&k.every(x=>Object.hasOwn(o,x)))}
@@ -24,11 +24,11 @@ async function identities(n,givens,solution){
   return {oriented:await digest({givens,n,rulesVersion:rules}),puzzle:canonicalPuzzle(n,givens),
     mask:canonicalMask(n,givens.map(v=>+!!v)),family:canonicalSolution(n,solution)};
 }
-const schema=1,rules='normal-main-diagonal-v1',rubric='structural-5d-v2',packId='stage-5d-provisional-v2';
+const schema=1,rules='normal-main-diagonal-v1',rubric='size-relative-v1',packId='magic-square-relative-v3';
 const names=Array.from({length:6},(_,i)=>'order-'+(i+3)+'.json');
 const tiers=['Easy','Medium','Hard','Expert'];
 const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
-const MAX_BYTES=1024*1024,MAX_RECORDS=128;
+const MAX_BYTES=1024*1024,MAX_RECORDS=164;
 const validatedPacks=new WeakSet();
 function parse(raw,max){
  requireData(typeof raw==='string'&&raw.length<=max&&/^[\x20-\x7e]*$/.test(raw));const x=JSON.parse(raw);
@@ -53,7 +53,7 @@ export async function validatePack(rawManifest,inputFiles){
   requireData(await hash(rawManifest)===PIN);
   const m=parse(rawManifest,MAX_BYTES);
   keys(m,['packId','version','schema','rules','rubric','minAppSchema','files','matrix','references','evidenceManifestDigest']);
-  requireData(m.packId===packId&&m.version===2&&m.schema===schema&&m.rules===rules&&m.rubric===rubric&&m.minAppSchema===1&&hex(m.evidenceManifestDigest));
+  requireData(m.packId===packId&&m.version===3&&m.schema===schema&&m.rules===rules&&m.rubric===rubric&&m.minAppSchema===1&&hex(m.evidenceManifestDigest));
   requireData(Array.isArray(m.files)&&m.files.length===6&&Array.isArray(m.matrix)&&m.matrix.length===24&&Array.isArray(m.references)&&m.references.length<=MAX_RECORDS);
   const refs=new Map();for(const r of m.references){keys(r,['puzzleId','certificateId','evidenceDigest','ratingDigest']);requireData(Object.values(r).every(hex)&&!refs.has(r.puzzleId));refs.set(r.puzzleId,r);}
   const ids=new Set(),certIds=new Set(),orbits=new Set(),records=[];let bytes=rawManifest.length;
@@ -65,7 +65,10 @@ export async function validatePack(rawManifest,inputFiles){
    for(const r of a){
     keys(r,['schema','rules','rubric','puzzleId','puzzleDigest','n','givens','identities','certificateId','evidenceDigest','rating','solution']);
     keys(r.rating,['label','tier','rubric','ratingDigest']);keys(r.identities,['oriented','puzzle','mask','family']);
-    requireData(r.schema===schema&&r.rules===rules&&r.rubric===rubric&&r.n===i+3&&r.rating.rubric===rubric&&tiers.slice(0,3).includes(r.rating.label)&&r.rating.tier===tiers.indexOf(r.rating.label)+1&&hex(r.rating.ratingDigest));
+    // Original groups keep their certified ratings and shuffle order.
+    const legacy=r.rating.label==='Easy'||(r.n>=7&&r.rating.label==='Hard');
+    const expected=legacy?'structural-5d-v2':rubric;
+    requireData(r.schema===schema&&r.rules===rules&&r.rubric===expected&&r.n===i+3&&r.rating.rubric===expected&&tiers.slice(0,3).includes(r.rating.label)&&r.rating.tier===tiers.indexOf(r.rating.label)+1&&hex(r.rating.ratingDigest));
     requireData(Array.isArray(r.givens)&&r.givens.includes(0)&&validWitness(r.n,r.solution,r.givens));
     const x=await identities(r.n,r.givens,r.solution);
     requireData(same(x,r.identities)&&r.puzzleId===x.oriented&&r.puzzleDigest===x.oriented&&!ids.has(r.puzzleId)&&!certIds.has(r.certificateId)&&!orbits.has(x.puzzle));
@@ -73,14 +76,18 @@ export async function validatePack(rawManifest,inputFiles){
     ids.add(r.puzzleId);certIds.add(r.certificateId);orbits.add(x.puzzle);records.push(r);
    }
   }
-  requireData(records.length===104&&refs.size===records.length&&records.length<=MAX_RECORDS);
+  requireData(records.length===MAX_RECORDS&&refs.size===records.length&&records.length<=MAX_RECORDS);
   for(let i=0;i<m.matrix.length;i++){
    const x=m.matrix[i],n=3+Math.floor(i/4),tier=tiers[i%4],subset=records.filter(r=>r.n===n&&r.rating.label===tier);
    requireData(x.n===n&&x.tier===tier&&typeof x.available==='boolean'&&x.packedCount===subset.length&&typeof x.reason==='string');
    if(x.available){
     keys(x,['n','tier','available','reason','packedCount','masks','blankCounts','families','concentration']);
     requireData(tier!=='Expert'&&x.reason==='PROVISIONAL'&&subset.length>=(tier==='Easy'?12:6));
-    const d=stats(subset);requireData(same(d,{masks:x.masks,blankCounts:x.blankCounts,families:x.families,concentration:x.concentration})&&d.masks>=4&&d.blankCounts.length>=3&&d.families>=(n===3?1:3));
+    const d=stats(subset);
+    // The two new Lo Shu tiers have exactly three and two clues respectively.
+    const loShu=n===3&&tier!=='Easy';
+    requireData(loShu?same(d.blankCounts,[tier==='Medium'?6:7]):d.blankCounts.length>=3);
+    requireData(same(d,{masks:x.masks,blankCounts:x.blankCounts,families:x.families,concentration:x.concentration})&&d.masks>=4&&d.families>=(n===3?1:3));
    }else{
     keys(x,['n','tier','available','reason','packedCount']);requireData(subset.length===0&&tier!=='Easy'&&(tier==='Expert'?x.reason==='UNAUTHORIZED_RULESET':['DIVERSITY_SHORTFALL','COUNT_SHORTFALL'].includes(x.reason)));
    }

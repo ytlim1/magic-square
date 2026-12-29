@@ -25,7 +25,7 @@ function setup(a){
   const f=a.forms[a.mode],blank=a.mode==='Construct';
   const allow=tier=>tier==='Construct'?a.available('Construct'):a.available('Play')&&a.pack.manifest.matrix.some(x=>x.n===f.n&&x.tier===tier&&x.available);
   return '<section class="setup panel"><h1>'+t.Play+'</h1>'+group('n',t.order,sizes,f.n)+
-    group('tier',t.difficulty,['Easy','Medium','Hard','Construct'],blank?'Construct':f.tier,allow)+
+    group('tier',t.difficulty,['Easy','Medium','Hard','Construct'],blank?'Construct':f.tier,allow)+(blank?'':'<p>'+t.provisional+'</p>')+
     group('help',t.assistance,levels,f.help)+'<p>'+t.explain+'</p><p role="status">'+(t[a.message]||'')+'</p>'+
     btn('start',(a.message==='EXHAUSTED'?t.newSequence:blank?t.build:t.start)+' →','class="primary" '+(!allow(blank?'Construct':f.tier)?'disabled':''))+'</section>';
 }

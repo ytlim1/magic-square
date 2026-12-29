@@ -1,7 +1,8 @@
 import {decodeBoard,checkPlacement,inspectBoard} from '../src/core.mjs';
 import {PIN,selectPuzzle} from './adapter.mjs';
 export const MAX_TIME=315360000000, MAX_BYTES=65536, MAX_COUNTER=1e12;
-const packId='stage-5d-provisional-v2';
+const packId='magic-square-relative-v3';
+const priorPin='3f3da7deafabdd3d9eaed32973a2e1bacce87296a6a8c305dbdb90717e83de43';
 export const ensure=x=>{if(!x)throw Error('INVALID_SAVE')};
 const int=(v,max=MAX_COUNTER,min=0)=>ensure(Number.isSafeInteger(v)&&v>=min&&v<=max);
 const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&Object.getPrototypeOf(x)===Object.prototype;
@@ -24,7 +25,10 @@ function validateSession(s,mode,sequences,pack){
   const {n,board,givens,base,history,cursor}=s;
   ensure(decodeBoard(s).snapshot&&decodeBoard({n,board:base,givens}).snapshot);
   if(mode==='Play'){
-    ensure(s.pin===PIN&&s.packId===packId&&['Easy','Hard'].includes(s.tier));
+    // Only the eight unchanged groups can originate in the previous catalogue.
+    const prior=s.pin===priorPin&&s.packId==='stage-5d-provisional-v2';
+    ensure(prior?(s.tier==='Easy'||(n>=7&&s.tier==='Hard')):
+      s.pin===PIN&&s.packId===packId&&['Easy','Medium','Hard'].includes(s.tier));
     const seq=sequences[n+'-'+s.tier];ensure(seq);
     const pick=selectPuzzle(pack,{n,tier:s.tier,seed:seq.seed,cursor:seq.cursor-1});
     ensure(pick.status==='SELECTED'&&pick.puzzle.puzzleId===s.puzzleId&&eq(givens,pick.puzzle.givens));
@@ -47,9 +51,9 @@ function validateSession(s,mode,sequences,pack){
 export function validate(payload,mode,pack){
   fields(payload,'current previous sequences');
   const {current,previous,sequences}=payload;
-  ensure(['Play','Construct'].includes(mode)&&obj(sequences)&&Object.keys(sequences).length<=(mode==='Play'?8:0));
+  ensure(['Play','Construct'].includes(mode)&&obj(sequences)&&Object.keys(sequences).length<=(mode==='Play'?18:0));
   for(const [key,q] of Object.entries(sequences)){
-    ensure(/^[3-8]-(Easy|Hard)$/.test(key));fields(q,'seed cursor count');
+    ensure(/^[3-8]-(Easy|Medium|Hard)$/.test(key));fields(q,'seed cursor count');
     int(q.seed,4294967295,1);int(q.count,128,1);int(q.cursor,q.count,1);
     const pick=selectPuzzle(pack,{n:+key[0],tier:key.slice(2),seed:q.seed,cursor:q.cursor-1});
     ensure(pick.status==='SELECTED'&&pick.count===q.count);

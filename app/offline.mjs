@@ -5,6 +5,21 @@ const scope=new URL('../',import.meta.url).href;
 const script=new URL('sw.js',scope).href;
 let state='pending',action='pending',stored=true,busy=false,sequence=0;
 let available=false,checkedUntil=0,prepared=null,observed=null;
+let checkpoint,saveStates;
+function paintStatus(){
+ let status=state;
+ if(action==='reopen'){
+  // SAVED is emitted only after the latest IndexedDB transaction commits.
+  const states=saveStates();
+  if(states.some(s=>!['FRESH','SAVED','SAVING','LOADING'].includes(s)))status='saveProblem';
+  else if(states.some(s=>s==='SAVING'||s==='LOADING'))status='savingProgress';
+ }
+ by('offline').textContent=x[status]+(stored?'':' '+x.storage);
+ by('offline').dataset.state=status;
+}
+export function saveChanged(){
+ if(action==='reopen')paintStatus();
+}
 function paint(){
  document.documentElement.lang=language;
  document.title=t.title;
@@ -16,10 +31,10 @@ function paint(){
  by('prepare').disabled=busy||action==='pending'||action==='upToDate';
  by('prepare').hidden=action==='reopen';
  by('version').textContent=x.revision+' '+revision+' · '+(matchMedia('(display-mode: standalone)').matches||navigator.standalone?x.installed:x.browser);
- by('offline').textContent=x[state]+(stored?'':' '+x.storage);
- by('offline').dataset.state=state;
+ paintStatus();
 }
 function show(status,button){
+ if(button==='reopen'&&action!=='reopen')checkpoint();
  state=status;action=button;paint();
 }
 function verify(worker,repair=false){
@@ -119,7 +134,9 @@ async function run(){
  if(checkedUntil)setTimeout(refresh,15100);
 }
 paint();
-export function init(redraw){
+export function init(redraw,commitTime,getSaveStates){
+ checkpoint=commitTime;
+ saveStates=getSaveStates;
  by('language').onchange=e=>{stored=choose(e.target.value);paint();redraw()};
  by('prepare').onclick=run;
  sw?.addEventListener('message',e=>{

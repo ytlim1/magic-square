@@ -7,7 +7,7 @@ export const t={
   math:'About Magic Squares',
   playInfo:'Fill the gaps in a puzzle with fixed clues.',buildInfo:'Create your own square on a blank grid.',
   loading:'Checking the local puzzle collection…',failed:'Puzzle integrity check failed. Use the local launch address in a secure context. Play is disabled.',
-  memory:'Local saves belong to this browser and address. Wait for Saved before closing. Pending changes may be lost. Clearing browser data removes saves.',
+  memory:'Games save automatically in this browser at this address. Clearing browser data removes saves.',
   FRESH:'No saved game',SAVING:'Saving…',SAVED:'Saved',ERROR:'Unsaved. Save failed.',LOST:'Unsaved. Storage changed or was removed.',
   REFUSED:'Cannot safely compare this record. Discard blocked. Data kept. Reload to check again.',
   UNAVAILABLE_STORE:'Unsaved. Storage unavailable.',INVALID:'Saved data is invalid or unsupported. Kept unchanged.',

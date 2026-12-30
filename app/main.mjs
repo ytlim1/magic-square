@@ -6,7 +6,7 @@ import {Channel,openStore} from './storage.mjs';
 import {active,clock,display} from './clock.mjs';
 import {render,saving} from './ui.mjs';
 import {t} from './locale.mjs';
-import {init} from './offline.mjs';
+import {init,saveChanged} from './offline.mjs';
 const root=document.querySelector('#app'),live=document.querySelector('#live');
 const form=()=>({n:3,help:'Full',tier:'Easy'});
 const a={study:study(),page:'home',mode:'Play',forms:{Play:form(),Construct:form()},large:false,games:sessions(null)};
@@ -50,6 +50,7 @@ function checkpoint(write=true){
 }
 function transition(){checkpoint();sync()}
 function notify(){
+  saveChanged();
   if(a.blocked()&&root.querySelector('.actions6')){a.tools.clear();draw()}
   const bar=root.querySelector('#saves');
   if(bar){const markup=saving(a);if(bar.dataset.last!==markup){bar.innerHTML=markup;bar.dataset.last=markup}}
@@ -235,4 +236,4 @@ init(()=>{
  draw();
  if(value!==undefined)root.querySelector('#prediction').value=value;
  if(left)root.querySelector('.studyPort').scrollLeft=left;
-});
+},transition,()=>Object.values(a.channels).map(channel=>channel.status));

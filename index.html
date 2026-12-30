@@ -2,7 +2,21 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Magic Square</title><link rel="icon" href="./192.png"><link rel="apple-touch-icon" href="./apple.png"><link rel="manifest" href="./manifest.webmanifest"><meta name="theme-color" content="#065d56"><link rel="stylesheet" href="./app/style.css">
-<script type="module" src="./app/main.mjs"></script></head>
+<script type="module" src="./app/main.mjs"></script>
+<!-- GoatCounter analytics: respect GPC and Do Not Track. -->
+<script>
+(function () {
+  if (navigator.globalPrivacyControl === true ||
+      [navigator.doNotTrack, window.doNotTrack, navigator.msDoNotTrack]
+        .some(function (value) { return value === '1' || value === 'yes'; })) return;
+  var script = document.createElement('script');
+  script.setAttribute('data-goatcounter', 'https://magic-square-game.goatcounter.com/count');
+  script.async = true;
+  script.src = 'https://gc.zgo.at/count.js';
+  document.head.appendChild(script);
+})();
+</script>
+</head>
 <body><div class="preferences">
 <label><span id="langLabel"></span> <select id="language"><option lang="en" value="en">English</option><option lang="zh-Hant" value="zh-Hant">繁體中文</option><option lang="zh-Hans" value="zh-Hans">简体中文</option></select></label>
 <details><summary id="about"></summary><p id="instructions"></p><p id="version"></p><button id="prepare" type="button"></button></details>

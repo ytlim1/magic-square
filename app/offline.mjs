@@ -1,7 +1,10 @@
 import {language,choose,t,x} from './locale.mjs';
 import {revision} from './revision.mjs';
 const by=id=>document.getElementById(id),sw=navigator.serviceWorker;
-let state='idle',waiting=false,sequence=0,stored=true;
+const scope=new URL('../',import.meta.url).href;
+const script=new URL('sw.js',scope).href;
+let state='pending',action='pending',stored=true,busy=false,sequence=0;
+let available=false,checkedUntil=0,prepared=null,observed=null;
 function paint(){
  document.documentElement.lang=language;
  document.title=t.title;
@@ -9,58 +12,122 @@ function paint(){
  by('langLabel').textContent=x.language;
  by('about').textContent=x.info;
  by('instructions').textContent=x.instructions;
- by('prepare').textContent=x.prepare;
+ by('prepare').textContent=action==='reopen'?'':x[action];
+ by('prepare').disabled=busy||action==='pending'||action==='upToDate';
+ by('prepare').hidden=action==='reopen';
  by('version').textContent=x.revision+' '+revision+' · '+(matchMedia('(display-mode: standalone)').matches||navigator.standalone?x.installed:x.browser);
- by('offline').textContent=x[state]+(waiting?' · '+x.update:'')+(stored?'':' '+x.storage);
+ by('offline').textContent=x[state]+(stored?'':' '+x.storage);
  by('offline').dataset.state=state;
+}
+function show(status,button){
+ state=status;action=button;paint();
+}
+function verify(worker,repair=false){
+ return new Promise((resolve,reject)=>{
+  const c=new MessageChannel();
+  const timer=setTimeout(()=>{c.port1.close();reject()},repair?30000:10000);
+  c.port1.onmessage=e=>{clearTimeout(timer);c.port1.close();resolve(e.data)};
+  worker.postMessage(repair?'repair':'verify',[c.port2]);
+ });
+}
+function installed(worker){
+ return new Promise((resolve,reject)=>{
+  function changed(){
+   if(!['redundant','installed','activated'].includes(worker.state))return;
+   worker.removeEventListener('statechange',changed);
+   if(worker.state==='redundant')reject();else resolve();
+  }
+  worker.addEventListener('statechange',changed);changed();
+ });
+}
+// The worker script is outside its own asset cache. Read only its revision,
+// leaving installation and asset integrity checks to the browser and worker.
+async function hasUpdate(){
+ const r=await fetch(script,{cache:'no-store',redirect:'error',mode:'same-origin',signal:AbortSignal.timeout(15000)});
+ if(!r.ok||r.url!==script)throw Error();
+ const match=/^const revision="(8-013-[a-f0-9]{64})",assets=/.exec(await r.text());
+ if(!match)throw Error();
+ return match[1]!==revision;
+}
+function observe(r){
+ if(r===observed)return;
+ observed=r;
+ r.addEventListener('updatefound',()=>{
+  r.installing?.addEventListener('statechange',refresh);
+  refresh();
+ });
+}
+async function refresh(){
+ if(busy)return;
+ const id=++sequence;
+ try{
+  const r=await sw.getRegistration(scope);
+  if(id!==sequence)return;
+  if(r?.scope!==scope)return show('idle','enable');
+  observe(r);
+  if(r.installing){
+   r.installing.addEventListener('statechange',refresh);
+   return show('pending','pending');
+  }
+  if(r.waiting&&r.active){
+   if(r.waiting===prepared)return show('update','reopen');
+   return show('available','install');
+  }
+  const w=r.active;
+  if(!w||w.scriptURL!==script)return show('failed','enable');
+  if(w.state==='activating'){w.addEventListener('statechange',refresh,{once:true});return show('pending','pending')}
+  const version=await verify(w);
+  if(id!==sequence)return;
+  if(!version)return show('failed','repair');
+  if(version!==revision||sw.controller!==w)return show('reload','reopen');
+  if(available)return show('available','install');
+  if(navigator.onLine===false)checkedUntil=0;
+  show('ready',Date.now()<checkedUntil?'upToDate':'check');
+ }catch{if(id===sequence)show('failed','enable')}
+}
+async function run(){
+ if(busy)return;
+ const requested=action;
+ busy=true;sequence++;checkedUntil=0;
+ show('pending','pending');
+ try{
+  let r=await sw.getRegistration(scope);
+  if(r?.scope!==scope){
+   r=await sw.register(script,{scope,updateViaCache:'none'});
+  }else if(requested==='check'&&!r.waiting&&!r.installing){
+   available=await hasUpdate();
+   if(!available)checkedUntil=Date.now()+15000;
+  }else if(!r.waiting&&!r.installing){
+   if(requested==='repair'&&r.active){
+    if(!await verify(r.active,true))throw Error();
+   }else await r.update();
+  }
+  if(r.installing)await installed(r.installing);
+  if(requested==='install'){
+   // Keep the current board running until all old windows close.
+   const w=r.waiting;
+   if(!w||w.scriptURL!==script||!await verify(w))throw Error();
+   prepared=w;available=false;
+  }
+ }catch{
+  busy=false;
+  show(requested==='check'?'checkFailed':'failed',requested);
+  return;
+ }
+ busy=false;
+ await refresh();
+ if(checkedUntil)setTimeout(refresh,15100);
 }
 paint();
 export function init(redraw){
  by('language').onchange=e=>{stored=choose(e.target.value);paint();redraw()};
- const scope=new URL('../',import.meta.url).href;
- async function verify(repair=false){
-  const id=++sequence;
-  const current=sw?.controller;
-  try{
-   if(!sw||!isSecureContext)throw Error();
-   const r=await sw.getRegistration(scope);
-   if(id!==sequence)return;
-   if(!r||r.scope!==scope){state='idle';waiting=false;return}
-   waiting=!!r.waiting;
-   if(!current||current!==r.active||current.scriptURL!==scope+'sw.js'){
-    state=r.active?'reload':r.installing?'pending':'failed';return
-   }
-   const value=await new Promise((resolve,reject)=>{
-    const c=new MessageChannel();
-    const timer=setTimeout(()=>{c.port1.close();reject()},repair?30000:10000);
-    c.port1.onmessage=e=>{clearTimeout(timer);c.port1.close();resolve(e.data)};
-    current.postMessage(repair?'repair':'verify',[c.port2]);
-   });
-   if(id===sequence)state=value===revision&&current===sw.controller&&current.state==='activated'?'ready':'failed';
-  }catch{if(id===sequence)state='failed'}
-  finally{if(id===sequence)paint()}
- }
- by('prepare').onclick=async()=>{
-  sequence++;state='pending';paint();
-  try{
-   const old=await sw.getRegistration(scope);
-   const r=await sw.register('./sw.js',{scope,updateViaCache:'none'});
-   if(old?.scope===scope&&!r.installing)await r.update();
-   const w=r.installing;
-   if(w)await new Promise((resolve,reject)=>{
-    function changed(){
-     if(w.state==='redundant')reject();
-     if(w.state==='activated'||(w.state==='installed'&&r.active))resolve();
-    }
-    w.addEventListener('statechange',changed);changed();
-   });
-   await verify(true);
-  }catch{sequence++;state='failed';paint()}
- };
- sw?.addEventListener('message',e=>{if(e.source===sw.controller&&e.data==='damaged'){sequence++;state='failed';paint()}});
- for(const event of ['pageshow','offline','online','focus'])window.addEventListener(event,()=>verify());
- sw?.addEventListener('controllerchange',()=>verify());
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)verify()});
- setInterval(()=>{if(!document.hidden&&state!=='pending'&&sw?.controller)verify()},15000);
- verify();
+ by('prepare').onclick=run;
+ sw?.addEventListener('message',e=>{
+  if(e.source===sw.controller&&e.data==='damaged'&&!busy){sequence++;show('failed','repair')}
+ });
+ for(const event of ['pageshow','offline','online','focus'])window.addEventListener(event,refresh);
+ sw?.addEventListener('controllerchange',refresh);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+ setInterval(()=>{if(!document.hidden&&sw?.controller)refresh()},15000);
+ refresh();
 }

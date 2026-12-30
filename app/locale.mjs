@@ -62,7 +62,7 @@ const en={t:base,words:w,text:explanations,questions:quiz,...{
     "storage": "Language set for this tab only.",
     "installed": "Standalone window",
     "browser": "Browser tab",
-    "revision": "Version",
+    "revision": "Technical revision",
     "blocked": "Reload the current save before using board tools.",
     "preview": "View transformations",
     "active": "Hint · current entries",

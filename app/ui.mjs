@@ -1,6 +1,6 @@
 import {words,x} from './locale.mjs';
 import {display} from './clock.mjs';
-import {revision} from './revision.mjs';
+const version='1.0.1';
 import {controls,extraTools} from './tool-panel.mjs';
 import {t} from './locale.mjs';
 import {levels,view} from './controller.mjs';
@@ -120,7 +120,7 @@ export function render(a){
   const s=a.games.get(a.mode);
   if(a.page==='editor')return editor(a,s);
   if(a.page==='summary')return '<div id="saves" role="status">'+saving(a)+'</div>'+summary(s,a);
-  const rev=a.page==='home'?'<small class="revision">'+t.rev+' '+revision.split('-').pop().slice(0,8)+'</small>':'';
+  const rev=a.page==='home'?'<small class="revision">'+t.version+' '+version+'</small>':'';
   return '<header>'+btn('home',logo+'<span>'+t.title+rev+'</span>','class="brand"')+(a.page==='home'?'':btn('homeLink','← '+t.home))+'</header>'+
     '<div id="saves" role="status">'+saving(a)+'</div>'+
     (a.page==='learn'?a.study.render(a.available):a.page==='home'?home(a):setup(a))+

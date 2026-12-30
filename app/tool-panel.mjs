@@ -5,13 +5,16 @@ import {labels,geometry,x,t,msg} from './locale.mjs';
 function name(id){const [op,extra]=id.split('+');return geometry[op]+(extra?' + '+x.suffix:'')}
 const button=(id,text,attr='')=>'<button type="button" data-id="'+id+'" '+attr+'>'+text+'</button>';
 const strong='class="primary"';
-export function controls(s,complete,p,blocked){
-  const play=s.mode==='Play',disabled=s.cell===null||s.draft||s.givens[s.cell];
+export function extraTools(s,complete,blocked){
   if(blocked)return '<p>'+x.blocked+'</p>';
-  const row=complete?button('preview',x.preview):
-    button('active',x.active)+(play?button('givens',x.givens)+
-    button('reveal',x.reveal,disabled?'disabled':''):'');
-  let text='<div class="actions6">'+row+'</div>';
+  if(complete)return button('preview',x.preview);
+  if(s.mode!=='Play')return '';
+  return button('givens',x.givens)+button('reveal',x.reveal,s.cell===null||s.draft?'disabled':'');
+}
+export function controls(s,complete,p,blocked,compact=false){
+  if(blocked)return compact?'':'<p>'+x.blocked+'</p>';
+  let text=compact?'':'<div class="actions6">'+(complete?'':button('active',x.active))+
+    extraTools(s,complete,false)+'</div>';
   if(!p)return text;
   const at=i=>coord(s.n,i);
   const status=p.status;

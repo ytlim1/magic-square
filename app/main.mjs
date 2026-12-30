@@ -64,6 +64,13 @@ root.addEventListener('click',async e=>{
   if(type==='discard'&&confirm(t.discardAsk)){await a.channels[mode].discard();draw()}
 });
 let noticeTimer;
+const stockSize=new ResizeObserver(entries=>{
+  for(const {target} of entries){
+    if(!target.isConnected)continue;
+    const cue=target.parentElement.querySelector('.scrollCue');
+    cue.hidden=target.scrollHeight<=target.clientHeight+1;
+  }
+});
 function notice(message){
   clearTimeout(noticeTimer);
   live.textContent=message;
@@ -74,10 +81,18 @@ function draw(focus,nav=false){
   clearTimeout(noticeTimer);
   live.className='sr';
   const id=++token,s=a.games.get(a.mode),left=root.querySelector('.viewport')?.scrollLeft||0;
+  const stockTop=nav?0:root.querySelector('.stock')?.scrollTop||0;
+  document.body.classList.toggle('playing',a.page==='editor');
   if(s){a.large=s.large}
+  stockSize.disconnect();
   root.innerHTML=render(a);tick();
   const port=root.querySelector('.viewport');
-  if(port)port.scrollLeft=left;
+  if(port){
+    port.scrollLeft=left;
+    const stock=root.querySelector('.stock');
+    stock.scrollTop=stockTop;
+    stockSize.observe(stock);
+  }
   const target=focus==='help'?root.querySelector('#help'):root.querySelector('[data-id="'+focus+'"]');
   if(target&&!target.disabled)target.focus({preventScroll:true});
   else if(target?.disabled)port?.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
@@ -91,7 +106,7 @@ function draw(focus,nav=false){
       if(x.left<y.left+2)port.scrollLeft+=x.left-y.left-3;
       if(x.right>y.right-2)port.scrollLeft+=x.right-y.right+3;
     }
-    if(focus==='reset')target?.scrollIntoView({block:'nearest'});
+    if(focus==='more'||focus==='active')scrollTo(0,0);
     if(focus?.startsWith('cell-'))target?.scrollIntoView({block:'nearest',inline:'nearest'});
     live.textContent=root.querySelector('.feedback').textContent;
   }
@@ -113,7 +128,7 @@ function draw(focus,nav=false){
   const help=root.querySelector('#help');
   if(help)help.onchange=()=>{if(id===token)command(current(),'help',help.value,'help')};
 }
-function page(p){if(a.page==='learn')a.study.open();a.tools.clear();checkpoint();a.page=p;a.message='';draw(null,true);sync()}
+function page(p){a.more=false;if(a.page==='learn')a.study.open();a.tools.clear();checkpoint();a.page=p;a.message='';draw(null,true);sync()}
 function command(s,type,value,focus){
   if(['stock','clear','digit','back','enter'].includes(type)&&s.cell===null)return notice(t.SELECT_FIRST);
   if(type!=='assisted')a.tools.clear();
@@ -134,6 +149,8 @@ function command(s,type,value,focus){
 }
 function intent(id,s){
   const [type,arg]=id.split('-');
+  if(type==='more'){a.more=!a.more;return draw('more')}
+  if(['cell','stock','clear','undo','redo','active','givens','reveal','preview'].includes(type))a.more=false;
   if(type==='learn'){a.study.open();return page('learn')}
   if(type==='active'||type==='givens'){opener=id;return a.tools.hint(type.toUpperCase())}
   if(type==='preview'){opener=id;return a.tools.transform('identity')}
@@ -141,10 +158,10 @@ function intent(id,s){
   if(type==='consent')return a.tools.consent();
   if(type==='conclusion')return a.tools.conclude();
   if(type==='stopHint')return a.tools.cancel();
-  if(type==='dismiss'){a.tools.clear();return draw(opener)}
+  if(type==='dismiss'){a.tools.clear();draw(a.page==='editor'&&opener!=='active'?'more':opener);return}
   if(type==='apply'){
     const ticket=a.tools.grant();
-    if(ticket)command(s,'assisted',ticket,opener);
+    if(ticket)command(s,'assisted',ticket,'more');
     return;
   }
   if(type==='home'||type==='homeLink')return page('home');
@@ -171,18 +188,19 @@ function intent(id,s){
     a.message=status;return draw(id);
   }
   if(type==='recover'){
-    if(confirm(t.recoverAsk))command(s,'recover',true,'reset');
+    if(confirm(t.recoverAsk)){a.more=false;command(s,'recover',true,'more')}
     return;
   }
 
   if(type==='fit'||type==='large')return command(s,'large',type==='large',id);
   if(type==='reset'){
     if((meaningful(s)||a.games.canRecover(s.mode)||s.timer.elapsed>0)&&!confirm(t.resetAsk))return;
-    return command(s,type,true,id);
+    a.more=false;return command(s,type,true,'more');
   }
   command(s,type==='cell'?'select':type,+arg,id);
 }
 root.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&a.more){e.preventDefault();a.more=false;return draw('more')}
   if(e.key==='Escape'&&a.tools.get()){
     e.preventDefault();a.tools.clear();draw(opener);return;
   }

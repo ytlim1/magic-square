@@ -196,3 +196,62 @@ button[aria-pressed=true]:not(.cell){text-decoration:underline;text-underline-of
  .setup fieldset{margin-top:16px}
  .preferences{margin-top:2px}
 }
+
+/* Gameplay keeps the board and primary actions above the number list. */
+.revision{display:block;text-align:left;font:500 12px/1.4 system-ui;letter-spacing:.02em}
+.playing .preferences{display:none}
+.playHead,.playStats,.moves{display:flex;align-items:center;gap:8px}
+.playHead{justify-content:space-between;padding:8px 0}
+.playHead h1{font:700 22px/1.2 system-ui;text-align:center;letter-spacing:-.02em}
+.playHead button{background:transparent;color:var(--pine);border-color:transparent}
+.playHead button:last-child{background:var(--light)}
+.playStats{flex-wrap:wrap;font-size:15px;gap:8px 16px}
+.playStats strong{background:var(--gold);padding:4px 10px;border-radius:20px}
+.playStats #saves{margin:0 0 0 auto}
+.playStats output{font-weight:600}
+#extras{margin:4px 0 10px;padding:12px;border:1px solid #ccd9d1;border-radius:16px;background:white}
+#extras .bar>label{flex:1 1 auto;padding:0;font-size:14px}
+#extras select{font-size:16px}
+.moves{gap:5px}
+.moves button{flex:1;padding:5px 2px;font-size:14px}
+.moves button:last-child{background:var(--pine);color:white}
+.playing .tools{min-width:0;padding:12px}
+.playing .stock{align-content:start;gap:4px}
+.playing .stock button{background:#fff;color:var(--pine);border-color:#85a49e;font-size:18px}
+.playing .stock button:active{background:var(--light)}
+.playing .selection{min-height:32px;margin-bottom:4px}
+.playing .advice{margin-top:8px}
+@media(max-width:760px){
+ .playing #live.sr{position:fixed;top:0}
+ .playing .blankFive .grid:not(.large){max-width:clamp(215px,100dvh - 382px,500px)}
+ .playing main{display:flex;flex-direction:column;height:100vh;height:100dvh;max-width:540px;padding-bottom:max(5px,env(safe-area-inset-bottom))}
+ .playing .editor{display:flex;flex-direction:column;flex:1;min-height:0;gap:0;width:100%;margin:0}
+ .playHead{padding:3px 0;gap:2px;flex:none}
+ .playHead h1{font-size:clamp(16px,4.7vw,20px)}
+ .playHead button{padding:5px 9px;font-size:14px}
+ .playStats{flex:none;gap:4px 9px;font-size:13px;min-height:30px}
+ .playStats strong{padding:3px 8px}
+ .playStats #saves{font-size:12px}
+ .playing .left{width:100%;flex:none}
+ .playing .viewport{margin:0;padding:4px 0 0}
+ .playing .grid:not(.large){max-width:clamp(308px,100dvh - 328px,500px)}
+ .playing .legend{min-height:24px;margin:0 0 4px;font-size:13px;gap:3px}
+ .playing .legend:empty{display:none}
+ .playing .rail{min-height:24px}
+ .playing .tools{display:flex;flex-direction:column;width:100%;padding:0;min-height:90px;flex:1}
+ .playing .selection{font-size:14px;margin:0;padding:0 3px;flex:none}
+ .playing .selection small{font-size:13px}
+ .playing .stock{overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;padding:1px 0;min-height:0}
+ .playing .scrollCue{color:var(--pine);font-weight:600}
+ .playing .stock button{font-size:17px;min-height:44px}
+ .playing .stock button:focus-visible{outline-offset:-3px}
+ .playing .feedback:not(.sr){margin:2px 0 5px}
+ .playing .feedback.sr{margin:0}
+}
+@media(max-width:359px){
+ .playing .selection small{font-size:11px}
+ .playHead button{padding:4px;font-size:13px}
+ .playStats{font-size:12px;gap:4px}
+ .playing .legend{font-size:12px}
+ .moves button{font-size:13px}
+}

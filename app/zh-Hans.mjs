@@ -1,5 +1,9 @@
 export default {
   "t": {
+    "scrollNumbers": "上下滑动",
+    "more": "更多",
+    "quickHint": "提示",
+    "rev": "版本",
     "title": "幻方",
     "home": "首页",
     "Play": "解题",

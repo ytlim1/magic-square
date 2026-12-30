@@ -1,5 +1,5 @@
 export const t={
-  title:'Magic Square',home:'Home',Play:'Play',Construct:'Blank Grid',Full:'Full',Partial:'Partial',None:'None',
+  scrollNumbers:'Scroll',more:'More',quickHint:'Hint',rev:'Rev.',title:'Magic Square',home:'Home',Play:'Play',Construct:'Blank Grid',Full:'Full',Partial:'Partial',None:'None',
   Easy:'Easy',Medium:'Medium',Hard:'Hard',Expert:'Expert',
   intro:'What is a magic square?',
   rules:'A magic square is an n × n grid where every row, column and both main diagonals have the same sum. Play sizes 3 to 8 using each number from 1 to n² once.',

@@ -1,5 +1,6 @@
 import {words,x} from './locale.mjs';
-import {controls} from './tool-panel.mjs';
+import {revision} from './revision.mjs';
+import {controls,extraTools} from './tool-panel.mjs';
 import {t} from './locale.mjs';
 import {levels,view} from './controller.mjs';
 const btn=(id,label,attr='')=>'<button type="button" data-id="'+id+'" '+attr+'>'+label+'</button>';
@@ -51,7 +52,7 @@ export function saving(a){
     const status=a.channels[mode].status;
     if(a.page==='home'&&status==='FRESH')return '';
     const issue=!['FRESH','SAVING','SAVED'].includes(status);
-    return '<div class="save '+(issue?'warning':'')+'" data-mode="'+mode+'" data-state="'+status+'"><span>'+t[mode]+' · '+t[status==='UNAVAILABLE'?'UNAVAILABLE_STORE':status]+'</span>'+
+    return '<div class="save '+(issue?'warning':'')+'" data-mode="'+mode+'" data-state="'+status+'"><span>'+(a.page==='editor'&&!issue?'':t[mode]+' · ')+t[status==='UNAVAILABLE'?'UNAVAILABLE_STORE':status]+'</span>'+
       (status==='ERROR'?btn('retry-'+mode,t.retry):'')+
       (status==='INVALID'&&a.page==='home'?btn('discard-'+mode,t.discard):'')+
       (issue?btn('reload-'+mode,t.reload):'')+'</div>';
@@ -65,23 +66,34 @@ function editor(a,s){
     const [,kind,index]=reason.split(':');
     return kind==='d'?(index==='0'?t.main:t.other):(kind==='r'?t.row:t.col)+' '+(+index+1);
   });
-  return '<div class="top"><h1>'+t[s.mode]+' · '+size(s.n)+'</h1>'+btn('setup-'+s.mode,t.change)+'</div>'+
-    '<div class="meta"><strong>'+t.target+' '+v.target+'</strong><span>'+stock.filledCount+' / '+s.board.length+' '+t.filled+'</span>'+
-    (s.tier?'<span>'+t[s.tier]+'</span>':'')+'</div>'+
-    '<div class="editor"><section class="left"><div class="bar"><select id="help" aria-label="'+t.assistance+'">'+options(levels,s.help)+'</select>'+
+  const more='<section id="extras" '+(a.more?'':'hidden')+'>'+
+    '<div class="bar"><label>'+t.assistance+' <select id="help">'+options(levels,s.help)+'</select></label>'+
     btn('fit',t.fit,'aria-pressed="'+!a.large+'"')+btn('large',t.large,'aria-pressed="'+a.large+'"')+'</div>'+
-    board(s,v,a.large)+'<div class="bar">'+btn('undo','↶ '+t.undo,s.cursor?'':'disabled')+btn('redo','↷ '+t.redo,s.cursor<s.history.length?'':'disabled')+
-    btn('reset',t.reset)+'</div><small>'+s.cursor+' '+t.undoRange+' · 512 '+x.max+'</small>'+
-    (a.games.canRecover(s.mode)?btn('recover',t.recover,'class="recover"'):'')+
-    '<div class="timer">'+btn('enabled',s.timer.enabled?t.disable:t.enable,'aria-pressed="'+s.timer.enabled+'"')+
-    (s.timer.enabled?'<output id="elapsed" aria-live="off"></output>'+btn('paused',s.timer.paused?t.run:t.pause):'')+'</div>'+controls(s,complete,a.tools.get(),a.blocked())+'</section>'+
-    '<section class="panel tools"><div class="selection"><strong>'+
+    '<div class="actions6">'+extraTools(s,complete,a.blocked())+
+    btn('enabled',s.timer.enabled?t.disable:t.enable,'aria-pressed="'+s.timer.enabled+'"')+
+    (s.timer.enabled?btn('paused',s.timer.paused?t.run:t.pause):'')+
+    btn('setup-'+s.mode,t.change)+btn('reset',t.reset)+
+    (a.games.canRecover(s.mode)?btn('recover',t.recover):'')+'</div>'+
+    '<small>'+s.cursor+' '+t.undoRange+' · 512 '+x.max+'</small></section>';
+  const buttons=stock.availableValues.map(n=>btn('stock-'+n,n)).join('');
+  return '<div class="playHead">'+btn('home','‹ '+t.home)+
+    '<h1>'+s.n+'×'+s.n+' · '+(s.tier?t[s.tier]:t.Construct)+'</h1>'+
+    btn('more',t.more+' '+(a.more?'−':'+'),'aria-controls="extras" aria-expanded="'+!!a.more+'"')+'</div>'+
+    more+'<div class="playStats"><strong>'+t.target+' '+v.target+'</strong>'+
+    '<span aria-label="'+t.filled+'">'+stock.filledCount+'/'+s.board.length+'</span>'+
+    (s.timer.enabled?'<output id="elapsed" aria-live="off"></output>':'')+
+    '<div id="saves" role="status">'+saving(a)+'</div></div>'+
+    '<div class="editor'+(s.mode==='Construct'&&s.n===5?' blankFive':'')+'"><section class="left">'+board(s,v,a.large)+
+    '<div class="moves">'+btn('undo','↶ '+t.undo,s.cursor?'':'disabled')+
+    btn('redo','↷ '+t.redo,s.cursor<s.history.length?'':'disabled')+btn('clear',t.clear)+
+    (complete?btn('summary',t.summary,'class="primary"'):btn('active',t.quickHint,a.blocked()?'disabled':''))+'</div>'+
+    controls(s,complete,a.tools.get(),a.blocked(),true)+'</section>'+
+    '<section class="tools"><div class="selection"><strong>'+
     (s.cell===null?t.inventory:t.row+' '+(Math.floor(s.cell/s.n)+1)+' · '+t.col+' '+(s.cell%s.n+1))+
-    '</strong><small>'+stock.emptyCount+' '+t.remaining+'</small>'+btn('clear',t.clear)+'</div>'+
-    '<p class="feedback">'+message+(details.length?' '+t.wrong+' — '+details.join(', '):'')+'</p>'+
-    (complete?btn('summary',t.summary,'class="primary"'):'')+
-    '<div class="stock">'+
-    stock.positionByValue.slice(1).map((p,i)=>btn('stock-'+(i+1),i+1,p===null?'':'disabled aria-label="'+(i+1)+' '+t.used+'"')).join('')+'</div></section></div>';
+    '</strong><small><span class="scrollCue" hidden>'+t.scrollNumbers+' ↕ · </span>'+stock.emptyCount+' '+t.remaining+'</small></div>'+
+    '<p class="feedback'+(!s.draft&&!a.message&&!complete&&!details.length?' sr':'')+'">'+message+
+    (details.length?' '+t.wrong+' — '+details.join(', '):'')+'</p>'+
+    '<div class="stock" role="group" aria-label="'+t.inventory+'">'+buttons+'</div></section></div>';
 }
 function summary(s,a){
   const v=view(s);
@@ -91,8 +103,10 @@ function summary(s,a){
 }
 export function render(a){
   const s=a.games.get(a.mode);
-  return '<header>'+btn('home',logo+t.title,'class="brand"')+(a.page==='home'?'':btn('homeLink','← '+t.home))+'</header>'+
+  if(a.page==='editor')return editor(a,s);
+  const rev=a.page==='home'?'<small class="revision">'+t.rev+' '+revision.split('-').pop().slice(0,8)+'</small>':'';
+  return '<header>'+btn('home',logo+'<span>'+t.title+rev+'</span>','class="brand"')+(a.page==='home'?'':btn('homeLink','← '+t.home))+'</header>'+
     '<div id="saves" role="status">'+saving(a)+'</div>'+
-    (a.page==='learn'?a.study.render(a.available):a.page==='home'?home(a):a.page==='setup'?setup(a):a.page==='summary'?summary(s,a):editor(a,s))+
+    (a.page==='learn'?a.study.render(a.available):a.page==='home'?home(a):a.page==='setup'?setup(a):summary(s,a))+
     '<footer>'+t.memory+'</footer>';
 }

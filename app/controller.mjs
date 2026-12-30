@@ -16,13 +16,13 @@ function start(mode,n,help,puzzle){
   if(puzzle)witnesses.set(identity,puzzle.solution);
   return freeze({identity,large:false,keypad:false,timer:freeze({enabled:false,paused:false,elapsed:0}),mode,n,help,puzzleId:puzzle?.puzzleId,tier:puzzle?.rating.label,
     givens,board:givens,base:givens,history:freeze([]),cursor:0,epoch:0,revision:0,
-    cell:givens.indexOf(0),draft:'',folded:0});
+    cell:null,draft:'',folded:0});
 }
 function revive(saved,pack,newIdentity=false){
   const {uid,pin,packId,...data}=saved;
   const identity=newIdentity?fresh():freeze({id:uid});
   if(saved.mode==='Play')witnesses.set(identity,pack.records.find(p=>p.puzzleId===saved.puzzleId).solution);
-  return freeze({...data,identity,cell:saved.givens.indexOf(0),draft:''});
+  return freeze({...data,identity,cell:null,draft:''});
 }
 export function sessions(pack){
   const games=new Map(),sequences=new Map(),previous=new Map();
@@ -105,32 +105,31 @@ export function reduce(s,type,value){
   if(type==='large'||type==='keypad')return typeof value==='boolean'?update({[type]:value}):'INVALID_INPUT';
   if(type==='select'){
     if(!Number.isInteger(value)||value<0||value>=board.length)return 'INDEX_OUT_OF_RANGE';
-    return update({cell:value,draft:value===cell?draft:''});
+    return update({cell:givens[value]?null:value,draft:''});
   }
   if(type==='help')return levels.includes(value)?update({help:value}):'INVALID_INPUT';
   if(type==='reset'){
     if(meaningful(s)&&value!==true)return 'CONFIRM';
-    return edit({timer:freeze({...s.timer,elapsed:0}),board:givens,base:givens,history:freeze([]),cursor:0,folded:0,epoch:s.epoch+1,cell:givens.indexOf(0)});
+    return edit({timer:freeze({...s.timer,elapsed:0}),board:givens,base:givens,history:freeze([]),cursor:0,folded:0,epoch:s.epoch+1,cell:null});
   }
   if(type==='undo'||type==='redo'){
     const undo=type==='undo',m=history[cursor-(undo?1:0)];
     if(!m)return 'NO_CHANGE';
-    return edit({cell:m.cell,board:replace(board,m.cell,undo?m.before:m.after),cursor:cursor+(undo?-1:1)});
+    return edit({cell:null,board:replace(board,m.cell,undo?m.before:m.after),cursor:cursor+(undo?-1:1)});
   }
   if(type==='cancel')return update({draft:''});
+  if(cell===null)return 'SELECT_FIRST';
   if(givens[cell])return 'FIXED_CLUE';
   if(type==='back')return update({draft:draft.slice(0,-1)});
   if(type==='digit'){
     if(!Number.isInteger(value)||value<0||value>9||draft.length>=2||(!draft&&!value))return 'INVALID_VALUE';
     return update({draft:draft+value});
   }
-  if(type==='stock'){
-    if(!getInventory(s).availableValues.includes(value))return 'UNAVAILABLE';
-    return update({draft:String(value)});
-  }
-  if(type!=='enter'&&type!=='clear')return 'INVALID_INPUT';
+  if(type==='stock'&&!getInventory(s).availableValues.includes(value))return 'UNAVAILABLE';
+  if(!['stock','enter','clear'].includes(type))return 'INVALID_INPUT';
   if(type==='enter'&&!draft)return 'EMPTY';
-  const after=type==='clear'?0:Number(draft),status=checkPlacement(s,cell,after);
+  const after=type==='clear'?0:type==='stock'?value:Number(draft);
+  const status=checkPlacement(s,cell,after);
   if(status!=='LEGAL')return status;
   let {base,folded}=s;
   const kept=history.slice(0,cursor);
@@ -138,7 +137,7 @@ export function reduce(s,type,value){
   if(kept.length>512){
     const first=kept.shift();base=replace(base,first.cell,first.after);folded++;
   }
-  return edit({board:replace(board,cell,after),base,folded,history:freeze(kept),cursor:kept.length});
+  return edit({cell:null,board:replace(board,cell,after),base,folded,history:freeze(kept),cursor:kept.length});
 }
 export function completion(s,witness=witnesses.get(s.identity)){
   const result=validateCompletion(s);

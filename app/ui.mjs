@@ -37,7 +37,7 @@ function board(s,v,large){
   const cells=s.board.map((x,i)=>{
     const y=Math.floor(i/n)+1,c=i%n+1,g=s.givens[i],selected=i===s.cell;
     const label=t.row+' '+y+', '+t.col+' '+c+', '+(x||t.empty)+', '+(g?t.fixed:t.editable);
-    return btn('cell-'+i,x||'','class="cell '+(g?'given':'')+'" tabindex="'+(selected?0:-1)+'" aria-pressed="'+selected+'" aria-label="'+label+'"')+
+    return btn('cell-'+i,x||'','class="cell '+(g?'given':'')+'" tabindex="'+(i===(s.cell??s.givens.indexOf(0))?0:-1)+'" aria-pressed="'+selected+'" aria-label="'+label+'"')+
       (c===n?line(y-1,t.row+' '+y):'');
   }).join('');
   return '<div class="viewport"><div role="group" aria-label="'+size(n)+' '+t.title+'" class="grid '+(large?'large':'')+'" style="--n:'+n+'">'+cells+
@@ -60,7 +60,7 @@ export function saving(a){
 function editor(a,s){
   const v=view(s),{stock}=v;
   const complete=v.status==='COMPLETE_VALID';
-  const message=t[a.message]||t[v.status]||t.pick;
+  const message=t[a.message]||t[v.status]||(s.draft?s.draft+' · '+t.hint:s.cell===null?t.SELECT_FIRST:t.pick);
   const details=v.errors.map(reason=>{
     const [,kind,index]=reason.split(':');
     return kind==='d'?(index==='0'?t.main:t.other):(kind==='r'?t.row:t.col)+' '+(+index+1);
@@ -75,12 +75,13 @@ function editor(a,s){
     (a.games.canRecover(s.mode)?btn('recover',t.recover,'class="recover"'):'')+
     '<div class="timer">'+btn('enabled',s.timer.enabled?t.disable:t.enable,'aria-pressed="'+s.timer.enabled+'"')+
     (s.timer.enabled?'<output id="elapsed" aria-live="off"></output>'+btn('paused',s.timer.paused?t.run:t.pause):'')+'</div>'+controls(s,complete,a.tools.get(),a.blocked())+'</section>'+
-    '<section class="panel tools"><div class="draft"><span>'+t.row+' '+(Math.floor(s.cell/s.n)+1)+' · '+t.col+' '+(s.cell%s.n+1)+'</span><span>'+t.draft+' <b>'+(s.draft||'–')+'</b></span></div>'+
+    '<section class="panel tools"><div class="selection"><strong>'+
+    (s.cell===null?t.inventory:t.row+' '+(Math.floor(s.cell/s.n)+1)+' · '+t.col+' '+(s.cell%s.n+1))+
+    '</strong><small>'+stock.emptyCount+' '+t.remaining+'</small>'+btn('clear',t.clear)+'</div>'+
     '<p class="feedback">'+message+(details.length?' '+t.wrong+' — '+details.join(', '):'')+'</p>'+
     (complete?btn('summary',t.summary,'class="primary"'):'')+
-    '<div class="actions">'+btn('clear',t.clear)+btn('cancel',t.cancel)+btn('enter',t.enter,'class="primary"')+'</div>'+
-    '<div class="stockTitle"><strong>'+t.inventory+'</strong><small>'+stock.emptyCount+' '+t.remaining+'</small></div><div class="stock">'+
-    stock.positionByValue.slice(1).map((p,i)=>btn('stock-'+(i+1),i+1,p===null?'aria-pressed="'+(s.draft===String(i+1))+'"':'disabled aria-label="'+(i+1)+' '+t.used+'"')).join('')+'</div></section></div>';
+    '<div class="stock">'+
+    stock.positionByValue.slice(1).map((p,i)=>btn('stock-'+(i+1),i+1,p===null?'':'disabled aria-label="'+(i+1)+' '+t.used+'"')).join('')+'</div></section></div>';
 }
 function summary(s,a){
   const v=view(s);

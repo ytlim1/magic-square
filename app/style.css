@@ -8,7 +8,7 @@ button:disabled{cursor:default;background:#efeee9;color:#52615e}
 :focus-visible{outline:3px solid #b14814;outline-offset:2px;z-index:2}
 h1:focus{outline:0}
 .primary,[aria-pressed=true]{background:var(--pine);border-color:var(--pine);color:white}
-header,.top,.meta,.bar,.draft,.stockTitle,.legend{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+header,.top,.meta,.bar,.selection,.legend{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 header{padding:22px 0;border-bottom:1px solid var(--line);margin-bottom:28px}
 .brand{background:none;border:0;display:flex;align-items:center;gap:12px;padding:0;font:bold 25px Georgia;letter-spacing:-1px}
 .logo,.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
@@ -34,7 +34,7 @@ article button,.setup>button{margin:6px 6px 0 0}
 footer{text-align:center;padding:28px 6px;font-size:14px}
 .setup{max-width:680px;margin:auto}
 fieldset{margin:26px 0 0;border:0;padding:0;min-width:0}
-legend,.stockTitle{font-weight:bold;margin-bottom:10px}
+legend{font-weight:bold;margin-bottom:10px}
 .choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
 .choices.tier{grid-template-columns:repeat(2,minmax(0,1fr))}
 .choices button{padding:6px;overflow-wrap:anywhere}
@@ -60,19 +60,10 @@ legend,.stockTitle{font-weight:bold;margin-bottom:10px}
 .legend{font-size:14px;min-height:32px;margin-bottom:10px}
 .legend .rail{min-width:32px}
 .tools{padding:22px}
-.draft{font-weight:650}
-.draft b{display:inline-block;text-align:center;background:#fff0cf;min-width:46px;font-size:22px;border-radius:7px}
+.notice{position:fixed;z-index:20;bottom:calc(18px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;background:var(--ink);color:white;padding:12px 18px;border-radius:14px;text-align:center;pointer-events:none;box-shadow:0 4px 16px #102f3233}
+.selection small{color:var(--muted)}
 .feedback{font-size:14px;min-height:2.9em;margin:8px 0}
-.pad,.stock{display:grid;gap:6px;grid-template-columns:repeat(4,minmax(0,1fr))}
-.pad button{padding:5px;font-size:18px;background:var(--light);border-color:var(--line);min-height:46px}
-.pad[hidden]{display:none}
-.pad button:last-child{grid-column:span 2}
-.toggle{width:100%;margin-bottom:8px;color:var(--pine)}
-.toggle:before{content:"+ ";font-weight:bold}
-.toggle[aria-expanded=true]:before{content:"− "}
-.actions{display:grid;grid-template-columns:1fr 1fr 1.6fr;gap:6px;margin-top:6px}
-.actions button{padding:5px}
-.stockTitle{margin-top:22px}
+.stock{display:grid;gap:6px;grid-template-columns:repeat(4,minmax(0,1fr))}
 .stock{grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:4px}
 .stock button{padding:0}
 .stock button:disabled{text-decoration:line-through;color:#596764}
@@ -101,7 +92,7 @@ legend,.stockTitle{font-weight:bold;margin-bottom:10px}
  .bar{gap:4px}.bar>*,.top button,header button{font-size:14px;padding:5px}
  .choices{gap:4px}.choices button{font-size:14px}
  .setup{padding:14px}.hero{padding:23px}
- .actions button{font-size:14px}
+
 }
 #saves,.save,.timer{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 #saves{margin:0 0 14px;color:var(--muted);font-size:14px;justify-content:space-between}
@@ -200,7 +191,7 @@ button[aria-pressed=true]:not(.cell){text-decoration:underline;text-underline-of
 @media(max-width:760px){
  .tools{padding:9px}
  .stock{grid-template-columns:repeat(8,minmax(0,1fr));gap:3px}
- .stockTitle{margin:10px 0 6px}
+
  .stock button{border-radius:8px;font-size:16px}
  .setup fieldset{margin-top:16px}
  .preferences{margin-top:2px}

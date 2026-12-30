@@ -62,14 +62,21 @@ root.addEventListener('click',async e=>{
   if(type==='reload'&&confirm(t.reloadAsk))location.reload();
   if(type==='discard'&&confirm(t.discardAsk)){await a.channels[mode].discard();draw()}
 });
+let noticeTimer;
+function notice(message){
+  clearTimeout(noticeTimer);
+  live.textContent=message;
+  live.className='notice';
+  noticeTimer=setTimeout(()=>{live.className='sr';live.textContent=''},2200);
+}
 function draw(focus,nav=false){
+  clearTimeout(noticeTimer);
+  live.className='sr';
   const id=++token,s=a.games.get(a.mode),left=root.querySelector('.viewport')?.scrollLeft||0;
   if(s){a.large=s.large}
   root.innerHTML=render(a);tick();
   const port=root.querySelector('.viewport');
   if(port)port.scrollLeft=left;
-  if(focus?.startsWith('stock-'))root.querySelector('.actions').scrollIntoView({block:'nearest'});
-  if(focus==='enter')port?.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
   const target=focus==='help'?root.querySelector('#help'):root.querySelector('[data-id="'+focus+'"]');
   if(target&&!target.disabled)target.focus({preventScroll:true});
   else if(target?.disabled)port?.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
@@ -77,15 +84,15 @@ function draw(focus,nav=false){
     const h=root.querySelector('h1');h.tabIndex=-1;h.focus({preventScroll:true});scrollTo(0,0);
   }
   if(port){
-    const selected=port.querySelector('[aria-pressed=true]');
-    if(a.large){
+    const selected=port.querySelector('[aria-pressed=true]')||port.querySelector('[tabindex="0"]');
+    if(a.large&&s.cell!==null){
       const x=selected.getBoundingClientRect(),y=port.getBoundingClientRect();
       if(x.left<y.left+2)port.scrollLeft+=x.left-y.left-3;
       if(x.right>y.right-2)port.scrollLeft+=x.right-y.right+3;
     }
     if(focus==='reset')target?.scrollIntoView({block:'nearest'});
-    if(focus?.startsWith('cell-'))selected.scrollIntoView({block:'nearest',inline:'nearest'});
-    live.textContent=root.querySelector('.feedback').textContent+' '+t.draft+' '+(s.draft||t.empty);
+    if(focus?.startsWith('cell-'))target?.scrollIntoView({block:'nearest',inline:'nearest'});
+    live.textContent=root.querySelector('.feedback').textContent;
   }
   for(const b of root.querySelectorAll('button'))if(!b.closest('#saves,.study'))b.onclick=()=>{if(id===token)intent(b.dataset.id,current())};
   if(a.page==='learn'){
@@ -107,8 +114,9 @@ function draw(focus,nav=false){
 }
 function page(p){if(a.page==='learn')a.study.open();a.tools.clear();checkpoint();a.page=p;a.message='';draw(null,true);sync()}
 function command(s,type,value,focus){
+  if(['stock','clear','digit','back','enter'].includes(type)&&s.cell===null)return notice(t.SELECT_FIRST);
   if(type!=='assisted')a.tools.clear();
-  const persistent=['assisted','enter','clear','undo','redo','reset','recover','enabled','paused','large','help'].includes(type);
+  const persistent=['assisted','stock','enter','clear','undo','redo','reset','recover','enabled','paused','large','help'].includes(type);
   if(persistent&&s===current()){checkpoint(false);s=current()}
   const status=a.games.dispatch(s,type,value);
   if(persistent){
@@ -117,8 +125,11 @@ function command(s,type,value,focus){
   }
   a.message=status==='OK'?'':status;
   const next=a.games.get(a.mode);
-  if(status==='OK'&&['enter','assisted'].includes(type)&&completion(next).valid)return page('summary');
-  draw(focus);
+  if(status==='OK'&&['stock','enter','assisted'].includes(type)&&completion(next).valid)return page('summary');
+  const placed=status==='OK'&&['stock','clear','enter'].includes(type);
+  draw(placed?'cell-'+s.cell:focus);
+  if(type==='select'&&s.givens[value])notice(t.FIXED_CLUE);
+  else if(status!=='OK'&&t[status])notice(t[status]);
 }
 function intent(id,s){
   const [type,arg]=id.split('-');
@@ -177,13 +188,8 @@ root.addEventListener('keydown',e=>{
   if(a.page!=='editor'||e.ctrlKey||e.altKey||e.metaKey||e.target.tagName==='SELECT')return;
   let s=a.games.get(a.mode);
   const grid=e.target.classList.contains('cell');
-  if(grid){
-    const focused=Number(e.target.dataset.id.slice(5));
-    if(focused!==s.cell&&/^(Arrow\w+|[0-9]|Enter|Backspace|Delete|Escape)$/.test(e.key)){
-      a.games.dispatch(s,'select',focused);s=a.games.get(a.mode);
-    }
-  }
-  const n=s.n,i=s.cell,k=e.key;
+  const n=s.n,i=grid?Number(e.target.dataset.id.slice(5)):s.cell,k=e.key;
+  if(k==='Escape'&&!s.draft||grid&&k==='Enter'&&!s.draft)return;
   if(grid&&k.startsWith('Arrow')){
     e.preventDefault();
     const v={ArrowLeft:i%n?i-1:i,ArrowRight:i%n<n-1?i+1:i,ArrowUp:i>=n?i-n:i,ArrowDown:i+n<n*n?i+n:i}[k];
@@ -193,7 +199,8 @@ root.addEventListener('keydown',e=>{
   const digit=/^[0-9]$/.test(k);
   const type=digit?'digit':({Backspace:'back',Escape:'cancel',Delete:'clear',Enter:'enter'})[k];
   if(!type||(k==='Enter'&&!grid&&['BUTTON','SUMMARY'].includes(e.target.tagName)))return;
-  e.preventDefault();command(s,type,+k,'cell-'+i);
+  e.preventDefault();
+  command(s,type,digit?+k:undefined,'cell-'+i);
 });
 root.textContent=t.restoring;
 a.channels={};

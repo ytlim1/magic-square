@@ -6,7 +6,7 @@ function name(id){const [op,extra]=id.split('+');return geometry[op]+(extra?' + 
 const button=(id,text,attr='')=>'<button type="button" data-id="'+id+'" '+attr+'>'+text+'</button>';
 const strong='class="primary"';
 export function controls(s,complete,p,blocked){
-  const play=s.mode==='Play',disabled=s.draft||s.givens[s.cell];
+  const play=s.mode==='Play',disabled=s.cell===null||s.draft||s.givens[s.cell];
   if(blocked)return '<p>'+x.blocked+'</p>';
   const row=complete?button('preview',x.preview):
     button('active',x.active)+(play?button('givens',x.givens)+

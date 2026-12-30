@@ -5,7 +5,7 @@ import {sessions,meaningful,completion} from './controller.mjs';
 import {Channel,openStore} from './storage.mjs';
 import {active,clock,display} from './clock.mjs';
 import {render,saving} from './ui.mjs';
-import {t} from './locale.mjs';
+import {t,x} from './locale.mjs';
 import {init,saveChanged} from './offline.mjs';
 const root=document.querySelector('#app'),live=document.querySelector('#live');
 const form=()=>({n:3,help:'Full',tier:'Easy'});
@@ -18,6 +18,10 @@ a.blocked=()=>['CONFLICT','LOST','REFUSED','INVALID','MIGRATION_FAILED','UNVERIF
 let opener='';
 a.tools=tools({current,page:()=>a.page,blocked:a.blocked,answer:s=>a.games.answer(s),
   update:p=>{
+    // The reason and its expanded conclusion are one hint.
+    if((p.proof&&!p.open)||p.status==='ANSWER'){
+      if(a.games.dispatch(current(),'hintShown')==='OK')save();
+    }
     const changing=p.status==='PREVIEW'&&document.activeElement?.id==='operation';
     draw();
     const region=root.querySelector('.advice');
@@ -83,9 +87,11 @@ function draw(focus,nav=false){
   const id=++token,s=a.games.get(a.mode),left=root.querySelector('.viewport')?.scrollLeft||0;
   const stockTop=nav?0:root.querySelector('.stock')?.scrollTop||0;
   document.body.classList.toggle('playing',a.page==='editor');
+  document.body.classList.toggle('finished',a.page==='summary');
   if(s){a.large=s.large}
   stockSize.disconnect();
   root.innerHTML=render(a);tick();
+  if(nav&&a.page==='summary')root.querySelector('.resultCard').classList.add('celebrate');
   const port=root.querySelector('.viewport');
   if(port){
     port.scrollLeft=left;
@@ -141,7 +147,7 @@ function command(s,type,value,focus){
   }
   a.message=status==='OK'?'':status;
   const next=a.games.get(a.mode);
-  if(status==='OK'&&['stock','enter','assisted'].includes(type)&&completion(next).valid)return page('summary');
+  if(status==='OK'&&['stock','enter','assisted','redo'].includes(type)&&completion(next).valid)return page('summary');
   const placed=status==='OK'&&['stock','clear','enter'].includes(type);
   draw(placed?'cell-'+s.cell:focus);
   if(type==='select'&&s.givens[value])notice(t.FIXED_CLUE);
@@ -170,6 +176,14 @@ function intent(id,s){
     a.mode=type==='setup'&&arg==='Play'&&!a.available('Play')?'Construct':arg;
     if(type==='setup'&&a.forms[a.mode].tier==='Expert')a.forms[a.mode].tier='Easy';
     return page(type==='setup'?'setup':'editor');
+  }
+  if(type==='next'&&a.page==='summary'&&completion(s).valid){
+    if(a.blocked())return notice(x.blocked);
+    if(a.games.canRecover(s.mode)&&!confirm(t.replaceAsk))return;
+    const status=a.games.begin(s.mode,s.n,s.help,a.games.atEnd(s),s.tier);
+    if(status!=='OK')return notice(t[status]||t.UNAVAILABLE);
+    a.forms[s.mode]={n:s.n,help:s.help,tier:s.tier||'Easy'};
+    save();return page('editor');
   }
   if(type==='summary'||type==='review')return page(type==='summary'?'summary':'editor');
   const f=a.forms[a.mode];
@@ -245,8 +259,12 @@ window.addEventListener('blur',()=>{blurred=true;checkpoint();tick()});
 window.addEventListener('focus',()=>{blurred=false;transition()});
 window.addEventListener('pagehide',()=>{leaving=true;a.tools.clear();draw();transition()});
 window.addEventListener('pageshow',()=>{leaving=false;transition()});
-setInterval(tick,500);
-setInterval(transition,5000);
+// Checkpoint each newly displayed second while the game clock is running.
+setInterval(()=>{
+  if(a.page!=='editor'||!current()?.timer.enabled||!eligible())return;
+  const {elapsed}=current().timer;
+  if(Math.floor(timer.read(elapsed)/1000)>Math.floor(elapsed/1000))transition();
+},250);
 init(()=>{
  const value=root.querySelector('#prediction')?.value;
  const left=root.querySelector('.studyPort')?.scrollLeft;

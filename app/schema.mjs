@@ -16,7 +16,12 @@ export function deep(x){
   return x;
 }
 function validateSession(s,mode,sequences,pack){
-  fields(s,'mode n uid epoch revision help puzzleId tier pin packId givens board base history cursor folded timer large keypad');
+  const tracked=Object.hasOwn(s,'hints');
+  fields(s,'mode n uid epoch revision help puzzleId tier pin packId givens board base history cursor folded timer large keypad'+(tracked?' hints':''));
+  if(tracked){
+    fields(s.hints,'count partial');int(s.hints.count);
+    ensure(typeof s.hints.partial==='boolean');
+  }
   ensure(s.mode===mode&&typeof s.uid==='string'&&/^[a-f0-9]{32}$/.test(s.uid));
   int(s.n,8,3);int(s.epoch);int(s.revision);int(s.folded);
   ensure(['Full','Partial','None'].includes(s.help));
@@ -86,7 +91,7 @@ export function decode(raw,mode,pack){
   return {...x,migrate};
 }
 export function snapshot(s){
-  const {mode,n,identity,epoch,revision,help,givens,board,base,history,cursor,folded,timer,large,keypad}=s;
+  const {mode,n,identity,epoch,revision,help,givens,board,base,history,cursor,folded,timer,large,keypad,hints}=s;
   return deep({mode,n,uid:identity.id,epoch,revision,help,puzzleId:s.puzzleId??null,tier:s.tier??null,
-    pin:mode==='Play'?PIN:null,packId:mode==='Play'?packId:null,givens,board,base,history,cursor,folded,timer,large,keypad});
+    pin:mode==='Play'?PIN:null,packId:mode==='Play'?packId:null,givens,board,base,history,cursor,folded,timer,large,keypad,hints});
 }

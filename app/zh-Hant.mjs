@@ -1,5 +1,14 @@
 export default {
   "t": {
+    "congrats": "恭喜！",
+    "finishTime": "用時",
+    "moves": "步數",
+    "hintsUsed": "提示次數",
+    "sinceUpdate": "更新後的提示次數",
+    "balanced": "全部 {0} 條線的總和都相等。",
+    "nextPuzzle": "下一題",
+    "newBlank": "新空白方格",
+    "sequenceEnd": "此大小和難度的題目都已玩過。",
     "scrollNumbers": "上下滑動",
     "more": "更多",
     "quickHint": "提示",

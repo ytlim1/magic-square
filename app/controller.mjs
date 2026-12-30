@@ -8,13 +8,14 @@ export const levels=Object.freeze(['Full','Partial','None']);
 const freeze=Object.freeze;
 const fresh=()=>freeze({id:Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('')});
 const witnesses=new WeakMap();
+const noHints=freeze({count:0,partial:false});
 function start(mode,n,help,puzzle){
   magicConstant(n);
   if(!levels.includes(help))throw Error('INVALID_LEVEL');
   const givens=freeze(puzzle?[...puzzle.givens]:Array(n*n).fill(0));
   const identity=fresh();
   if(puzzle)witnesses.set(identity,puzzle.solution);
-  return freeze({identity,large:false,keypad:false,timer:freeze({enabled:false,paused:false,elapsed:0}),mode,n,help,puzzleId:puzzle?.puzzleId,tier:puzzle?.rating.label,
+  return freeze({identity,hints:noHints,large:false,keypad:false,timer:freeze({enabled:false,paused:false,elapsed:0}),mode,n,help,puzzleId:puzzle?.puzzleId,tier:puzzle?.rating.label,
     givens,board:givens,base:givens,history:freeze([]),cursor:0,epoch:0,revision:0,
     cell:null,draft:'',folded:0});
 }
@@ -22,7 +23,7 @@ function revive(saved,pack,newIdentity=false){
   const {uid,pin,packId,...data}=saved;
   const identity=newIdentity?fresh():freeze({id:uid});
   if(saved.mode==='Play')witnesses.set(identity,pack.records.find(p=>p.puzzleId===saved.puzzleId).solution);
-  return freeze({...data,identity,cell:null,draft:''});
+  return freeze({...data,hints:data.hints??freeze({count:0,partial:true}),identity,cell:null,draft:''});
 }
 export function sessions(pack){
   const games=new Map(),sequences=new Map(),previous=new Map();
@@ -37,6 +38,10 @@ export function sessions(pack){
       return w[s.cell]??null;
     },
     canRecover:mode=>previous.has(mode),
+    atEnd(s){
+      const q=sequences.get(s.n+'-'+s.tier);
+      return s.mode==='Play'&&!!q&&q.cursor===q.count;
+    },
     export(mode){
       return deep({current:snapshot(games.get(mode)),previous:previous.get(mode)??null,
         sequences:mode==='Play'?Object.fromEntries(sequences):{}});
@@ -59,7 +64,13 @@ export function sessions(pack){
         const prior=sequences.get(key);
         if(restart&&(!prior||prior.cursor!==prior.count))return 'INVALID_INPUT';
         const sequence=(!prior||restart)?{seed:crypto.getRandomValues(new Uint32Array(1))[0]||1,cursor:0}:prior;
-        const pick=selectPuzzle(pack,{n,tier,...sequence});
+        let pick=selectPuzzle(pack,{n,tier,...sequence});
+        // A fresh shuffle should not open on the board just completed.
+        const last=games.get(mode)?.puzzleId;
+        for(let i=0;restart&&i<64&&pick.puzzle?.puzzleId===last&&pick.count>1;i++){
+          sequence.seed=(sequence.seed%0xffffffff)+1;
+          pick=selectPuzzle(pack,{n,tier,...sequence});
+        }
         if(pick.status!=='SELECTED')return pick.status;
         puzzle=pick.puzzle;
         sequences.set(key,{seed:sequence.seed,cursor:pick.nextCursor,count:pick.count});
@@ -97,6 +108,7 @@ export function reduce(s,type,value){
   const {cell,board,givens,history,cursor,draft}=s;
   const update=patch=>freeze({...s,...patch});
   const edit=patch=>update({revision:s.revision+1,draft:'',...patch});
+  if(type==='hintShown')return update({hints:freeze({...s.hints,count:s.hints.count+1})});
   if(type==='elapsed'){
     if(!Number.isSafeInteger(value)||value<s.timer.elapsed||value>MAX_TIME)return 'INVALID_INPUT';
     return update({timer:freeze({...s.timer,elapsed:value})});
@@ -110,7 +122,7 @@ export function reduce(s,type,value){
   if(type==='help')return levels.includes(value)?update({help:value}):'INVALID_INPUT';
   if(type==='reset'){
     if(meaningful(s)&&value!==true)return 'CONFIRM';
-    return edit({timer:freeze({...s.timer,elapsed:0}),board:givens,base:givens,history:freeze([]),cursor:0,folded:0,epoch:s.epoch+1,cell:null});
+    return edit({hints:noHints,timer:freeze({...s.timer,elapsed:0}),board:givens,base:givens,history:freeze([]),cursor:0,folded:0,epoch:s.epoch+1,cell:null});
   }
   if(type==='undo'||type==='redo'){
     const undo=type==='undo',m=history[cursor-(undo?1:0)];

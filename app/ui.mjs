@@ -1,4 +1,5 @@
 import {words,x} from './locale.mjs';
+import {display} from './clock.mjs';
 import {revision} from './revision.mjs';
 import {controls,extraTools} from './tool-panel.mjs';
 import {t} from './locale.mjs';
@@ -96,17 +97,32 @@ function editor(a,s){
     '<div class="stock" role="group" aria-label="'+t.inventory+'">'+buttons+'</div></section></div>';
 }
 function summary(s,a){
-  const v=view(s);
-  return '<section class="panel setup"><span class="symbol">✓</span><h1>'+t.COMPLETE_VALID+'</h1><p>'+t[s.mode]+' · '+size(s.n)+'</p>'+
-  (s.help==='Full'?'<p>'+t.success+' '+(2*s.n+2)+' '+x.lines+' · '+t.target+' '+v.target+'</p>':'')+
-  (v.incident?'<p role="alert">'+t.incident+'</p>':'')+btn('review',t.review,'class="primary"')+btn('setup-'+s.mode,t.setup)+controls(s,true,a.tools.get(),a.blocked())+'</section>';
+  const v=view(s),end=a.games.atEnd(s);
+  const next=s.mode==='Construct'?t.newBlank:end?t.newSequence:t.nextPuzzle;
+  const stat=(key,label,value)=>'<div data-stat="'+key+'"><dt>'+label+'</dt><dd>'+value+'</dd></div>';
+  return '<section class="resultCard panel setup">'+
+    '<div class="medal" aria-hidden="true"><span>✓</span></div>'+
+    '<p class="congrats">'+t.congrats+'</p><h1>'+t.COMPLETE_VALID+'</h1>'+
+    '<p class="resultMode">'+size(s.n)+' · '+(s.tier?t[s.tier]:t.Construct)+'</p>'+
+    '<dl>'+stat('target',t.target,v.target)+
+    (s.timer.enabled?stat('time',t.finishTime,display(s.timer.elapsed)):'')+
+    stat('moves',t.moves,s.folded+s.cursor)+
+    stat('hints',s.hints.partial?t.sinceUpdate:t.hintsUsed,s.hints.count)+'</dl>'+
+    '<p class="balance">'+t.balanced.replace('{0}',2*s.n+2)+'</p>'+
+    (v.incident?'<p role="alert">'+t.incident+'</p>':'')+
+    (end?'<p class="endNote">'+t.sequenceEnd+'</p>':'')+
+    btn('next',next+' →','class="primary"')+
+    '<div class="resultNav">'+btn('review',t.review)+btn('home',t.home)+'</div>'+
+    '<div class="resultNav">'+btn('setup-'+s.mode,t.change)+extraTools(s,true,a.blocked())+'</div>'+
+    controls(s,true,a.tools.get(),a.blocked(),true)+'</section>';
 }
 export function render(a){
   const s=a.games.get(a.mode);
   if(a.page==='editor')return editor(a,s);
+  if(a.page==='summary')return '<div id="saves" role="status">'+saving(a)+'</div>'+summary(s,a);
   const rev=a.page==='home'?'<small class="revision">'+t.rev+' '+revision.split('-').pop().slice(0,8)+'</small>':'';
   return '<header>'+btn('home',logo+'<span>'+t.title+rev+'</span>','class="brand"')+(a.page==='home'?'':btn('homeLink','← '+t.home))+'</header>'+
     '<div id="saves" role="status">'+saving(a)+'</div>'+
-    (a.page==='learn'?a.study.render(a.available):a.page==='home'?home(a):a.page==='setup'?setup(a):summary(s,a))+
+    (a.page==='learn'?a.study.render(a.available):a.page==='home'?home(a):setup(a))+
     '<footer>'+t.memory+'</footer>';
 }

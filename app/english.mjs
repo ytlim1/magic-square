@@ -1,4 +1,13 @@
 export const t={
+    "congrats": "Congratulations!",
+    "finishTime": "Time",
+    "moves": "Moves",
+    "hintsUsed": "Hints used",
+    "sinceUpdate": "Hints since update",
+    "balanced": "All {0} lines balance.",
+    "nextPuzzle": "Next puzzle",
+    "newBlank": "New blank grid",
+    "sequenceEnd": "You’ve played every puzzle at this size and difficulty.",
   scrollNumbers:'Scroll',more:'More',quickHint:'Hint',rev:'Rev.',title:'Magic Square',home:'Home',Play:'Play',Construct:'Blank Grid',Full:'Full',Partial:'Partial',None:'None',
   Easy:'Easy',Medium:'Medium',Hard:'Hard',Expert:'Expert',
   intro:'What is a magic square?',

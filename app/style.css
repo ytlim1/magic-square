@@ -255,3 +255,39 @@ button[aria-pressed=true]:not(.cell){text-decoration:underline;text-underline-of
  .playing .legend{font-size:12px}
  .moves button{font-size:13px}
 }
+
+/* Completion and replay */
+.finished .preferences{display:none}
+.finished main{max-width:490px;padding:10px 0 24px}
+.finished #saves{justify-content:center;margin-bottom:8px;font-size:13px}
+.resultCard{text-align:center;padding:24px clamp(15px,5vw,32px);border-top:5px solid var(--pine)}
+.medal{display:grid;place-items:center;width:68px;height:68px;margin:0 auto 12px;position:relative;border:1px solid #e4ae48;border-radius:50%;background:#fff5d9}
+.medal span{display:grid;place-items:center;background:var(--gold);border-radius:50%;width:54px;height:54px;color:var(--ink);font:700 32px/1 system-ui}
+.medal:before,.medal:after{content:'✦';position:absolute;color:#ad7410;font-size:22px;top:1px;left:-25px}
+.medal:after{top:auto;left:auto;bottom:4px;right:-24px;font-size:17px}
+.resultCard .congrats{color:var(--pine);font-size:15px;font-weight:700;margin:0 0 4px}
+.resultCard h1{font-size:clamp(28px,8vw,38px);line-height:1.15}
+.resultCard .resultMode{margin:8px 0 16px;font-weight:600}
+.resultCard dl{padding:8px 16px;margin:0;background:#eff6f2;border-radius:15px}
+.resultCard dl div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0;text-align:left}
+.resultCard dl div+div{border-top:1px solid #d7e4dc}
+.resultCard dd{margin:0;font-size:18px;font-weight:700;color:var(--pine)}
+.resultCard .balance{color:var(--pine);margin:12px 0}
+.resultCard .endNote{font-size:14px;margin:10px 0}
+.resultCard>button.primary{width:100%;margin:0;min-height:49px;font-size:17px}
+.resultNav{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.resultNav button{width:100%;margin:0;padding:6px 3px}
+.resultNav:last-of-type button{border-color:transparent;background:transparent;color:var(--pine);font-size:14px}
+.resultCard .advice{text-align:left}
+@media(max-height:680px){
+ .finished main{padding-block:4px}
+ .resultCard{padding-block:12px}
+ .resultCard dl div{padding:4px 0}
+ .resultCard .resultMode,.resultCard .balance{margin:6px 0}
+ .medal{width:54px;height:54px;margin-bottom:5px}
+ .medal span{width:44px;height:44px;font-size:26px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .celebrate .medal{animation:checkIn .48s ease-out both}
+ @keyframes checkIn{0%{opacity:0;transform:scale(.65)}65%{opacity:1;transform:scale(1.08)}100%{transform:scale(1)}}
+}
